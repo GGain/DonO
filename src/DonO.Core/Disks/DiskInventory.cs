@@ -65,24 +65,33 @@ public static class DiskInventory
     /// so that the errors in the Windows logs can be told apart by disk.
     /// </param>
     /// <param name="devices">Device answers already read, by an elevated helper; null to read them now.</param>
-    public static IReadOnlyList<DiskReading> Read(bool elevated, DiskSelection? selection = null, IReadOnlyList<PhysicalDiskData>? devices = null)
+    /// <param name="pools">The Storage Spaces pools: the disks of a chosen virtual disk are read too.</param>
+    public static IReadOnlyList<DiskReading> Read(
+        bool elevated, DiskSelection? selection = null, IReadOnlyList<PhysicalDiskData>? devices = null, IReadOnlyList<StoragePool>? pools = null)
     {
         var volumes = ReadVolumes();
-        return [.. (devices ?? PhysicalDiskReader.ReadAll(elevated, HealthFilter(selection, volumes)))
+        return [.. (devices ?? PhysicalDiskReader.ReadAll(elevated, HealthFilter(selection, pools, volumes)))
             .Select(disk => FromNative(disk, volumes.GetValueOrDefault(disk.Number) ?? []))];
     }
 
     /// <summary>
     /// Reads the device answers only, as the elevated helper does: no logs, no history, no file.
-    /// The drive letters of <paramref name="selection"/> are looked up here, in the helper's own session.
+    /// The drive letters of <paramref name="selection"/>, and the pools under them, are looked up here, in the helper's own session.
     /// </summary>
     public static IReadOnlyList<PhysicalDiskData> ReadDevices(bool elevated, DiskSelection? selection = null) =>
-        PhysicalDiskReader.ReadAll(elevated, HealthFilter(selection, ReadVolumes()));
+        PhysicalDiskReader.ReadAll(elevated, HealthFilter(selection, selection is null || selection.IsEmpty ? null : StoragePool.Read(), ReadVolumes()));
 
-    private static Func<int, bool>? HealthFilter(DiskSelection? selection, Dictionary<int, List<VolumeReading>> volumes) =>
-        selection is null || selection.IsEmpty
-            ? null
-            : n => selection.Includes(n, (volumes.GetValueOrDefault(n) ?? []).Select(v => v.Letter));
+    private static Func<int, bool>? HealthFilter(DiskSelection? selection, IReadOnlyList<StoragePool>? pools, Dictionary<int, List<VolumeReading>> volumes)
+    {
+        if (selection is null || selection.IsEmpty)
+        {
+            return null;
+        }
+
+        IEnumerable<string> LettersOf(int n) => (volumes.GetValueOrDefault(n) ?? []).Select(v => v.Letter);
+        var chosen = StoragePool.WithMembers(selection, pools, LettersOf);
+        return n => chosen.Includes(n, LettersOf(n));
+    }
 
     /// <summary>Turns raw device answers into a reading. Public so that tests can feed captured device data.</summary>
     public static DiskReading FromNative(PhysicalDiskData disk, IReadOnlyList<VolumeReading> volumes)

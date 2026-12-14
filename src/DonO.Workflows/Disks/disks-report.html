@@ -132,6 +132,14 @@ table.smart td.num b { font-weight: 600; white-space: nowrap; }
 .dcard .stats { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--ink-2); border-top: 1px solid var(--line); padding-top: 8px; margin-top: auto; }
 .dcard .stats b { color: var(--ink); font-weight: 600; }
 .dcard .go { font-size: 13px; align-self: flex-start; }
+/* A Storage Spaces pool: one wide card, its virtual disks on top, then a small card per disk of the pool. */
+.dcard.pool { grid-column: 1 / -1; }
+.dcard.pool .space { display: flex; flex-direction: column; gap: 4px; }
+.members { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-top: 4px; }
+.mcard { border: 1px solid var(--line); border-left: 4px solid var(--ink-2); border-radius: 6px; padding: 8px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.mcard.bad { border-left-color: var(--critical); } .mcard.warn { border-left-color: var(--warning); } .mcard.good { border-left-color: var(--good); }
+.mcard .stats { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--ink-2); }
+.mcard .stats b { color: var(--ink); font-weight: 600; }
 .vols { display: flex; flex-direction: column; gap: 6px; margin: 2px 0; }
 .vol { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 .vol-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
@@ -303,8 +311,20 @@ const GLOSSARY = [
   { key: 'nvme', name: 'NVMe', en: 'NVM Express',
     short: 'Chuẩn SSD tốc độ cao cắm qua PCIe (thường là khe M.2). Ổ NVMe báo tình trạng qua bảng health log riêng, không dùng bảng SMART kiểu SATA.' },
   { key: 'virtual', name: 'Ổ ảo', en: 'Virtual disk',
-    short: 'Ổ được tạo từ một file (VHD/VHDX), ví dụ của WSL, Docker hay Kho cá nhân của OneDrive. Không phải ổ cứng thật nên không có SMART.',
-    long: 'Ổ ảo có thể được gắn vào và tháo ra bất cứ lúc nào, nên DonO không coi việc nó xuất hiện hay biến mất là mất kết nối.' },
+    short: 'Ổ do Windows tạo ra chứ không phải một thiết bị thật: từ một file (VHD/VHDX, ví dụ của WSL, Docker hay Kho cá nhân của OneDrive), hoặc từ một nhóm ổ Storage Spaces. Ổ ảo không có SMART riêng.',
+    long: 'Ổ ảo từ file nằm trên một ổ thật và có thể được gắn vào, tháo ra bất cứ lúc nào, nên DonO không coi việc nó xuất hiện hay biến mất là mất kết nối; tình trạng của nó là tình trạng của ổ chứa file.\n\nỔ ảo của Storage Spaces được DonO đánh giá theo nhóm ổ của nó: xem mục Nhóm ổ (Storage Spaces).' },
+  { key: 'storage-spaces', name: 'Nhóm ổ (Storage Spaces)', en: 'Storage Spaces pool',
+    short: 'Tính năng của Windows gộp nhiều ổ thật thành một nhóm (pool), rồi tạo từ nhóm đó các ổ ảo mang chữ ổ. Dữ liệu của ổ ảo được chia ra, và có thể chép thành nhiều bản, trên các ổ của nhóm.',
+    long: 'Các ổ trong nhóm không có phân vùng mang chữ ổ, nhưng chúng đang chứa dữ liệu của ổ ảo: đừng format, chia phân vùng hay xoá chúng trong Disk Management.\n\nỔ ảo chỉ an toàn bằng các ổ bên dưới nó. DonO đọc SMART của từng ổ trong nhóm, đọc trạng thái nhóm, ổ ảo và từng ổ mà Windows báo (như Get-StoragePool, Get-VirtualDisk, Get-PhysicalDisk trong PowerShell), rồi xếp ổ ảo theo điều tệ nhất trong số đó.' },
+  { key: 'pool-resiliency', name: 'Kiểu bảo vệ (Simple, Mirror, Parity)', en: 'Resiliency',
+    short: 'Cách ổ ảo giữ dữ liệu trên các ổ của nhóm. Simple: không có bản sao, một ổ hỏng là mất dữ liệu của cả ổ ảo. Mirror: chép 2 hoặc 3 bản trên các ổ khác nhau, chịu được 1 hoặc 2 ổ hỏng. Parity: lưu thêm thông tin chẵn lẻ, chịu được 1 ổ hỏng (2 ổ với dual parity).',
+    long: 'Ổ ảo Mirror 2 bản sao chiếm trong nhóm khoảng gấp đôi dữ liệu nó chứa, nên dung lượng của nhóm lớn hơn nhiều so với dung lượng các ổ ảo.\n\nMirror hay Parity không thay cho sao lưu: xoá nhầm, mã độc hay hỏng cả nhóm vẫn làm mất dữ liệu.' },
+  { key: 'thin', name: 'Thin và Fixed', en: 'Thin / fixed provisioning',
+    short: 'Fixed: ổ ảo lấy đủ chỗ trong nhóm ngay khi tạo. Thin: ổ ảo chỉ lấy chỗ khi có dữ liệu ghi vào, nên có thể khai báo lớn hơn chỗ trống thật của nhóm.',
+    long: 'Với ổ ảo Thin, nhóm có thể hết chỗ trước khi ổ ảo đầy; khi đó Windows đưa ổ ảo offline để giữ an toàn dữ liệu đã có, cho tới khi thêm ổ vào nhóm. Windows cảnh báo khi nhóm dùng tới ngưỡng ThinProvisioningAlertThresholds của nhóm (mặc định 70 %), và DonO dùng cùng ngưỡng đó.' },
+  { key: 'pool-repair', name: 'Dựng lại bản sao', en: 'Repair / regeneration',
+    short: 'Khi một ổ của nhóm hỏng hoặc bị rút ra, ổ ảo Mirror hay Parity vẫn đọc được nhưng thiếu bản sao (Degraded). Windows chép lại phần còn thiếu sang các ổ còn lại hoặc ổ mới thay vào.',
+    long: 'Muốn dựng lại cần hai điều. Các ổ còn lại phải còn trống ít nhất bằng phần dữ liệu ổ hỏng đã giữ, nên để trống trong nhóm khoảng dung lượng một ổ. Và phải còn đủ ổ: mỗi dải dữ liệu của ổ ảo Mirror nằm trên (số cột × số bản sao) ổ khác nhau, của ổ ảo Parity trên (số cột) ổ, và phần mất chỉ dựng lại được trên ổ chưa giữ phần nào của dải đó. Nhóm có vừa đúng số ổ ấy thì phải lắp ổ thay mới dựng lại được.\n\nWindows không phải lúc nào cũng tự dựng lại. Sau khi cắm lại hoặc thay ổ, chạy Repair-VirtualDisk trong PowerShell với quyền quản trị, rồi chờ ổ ảo về OK.\n\nTrong lúc ổ ảo thiếu bản sao, thêm một ổ hỏng nữa có thể làm mất dữ liệu.' },
   { key: 'bus-sata', name: 'SATA', en: 'Serial ATA',
     short: 'Chuẩn kết nối phổ biến của ổ cứng và SSD 2,5 inch, cắm vào cổng trên bo mạch chủ.' },
   { key: 'bus-sas', name: 'Card SAS', en: 'SAS host bus adapter',
@@ -558,7 +578,8 @@ const worse = (a, b) => (LEVEL[a]?.rank ?? -1) >= (LEVEL[b]?.rank ?? -1) ? a : b
    boots and serials never do, so the serial is what tells two identical disks apart. */
 const letters = d => d.volumes.map(v => v.letter).join(' ');
 const diskName = d => [d.model || `Ổ số ${d.number}`, d.serial].filter(Boolean).join(' – ');
-const diskLabel = d => el('span', { className: 'dname' }, el('b', {}, diskName(d)), d.volumes.length ? el('span', { className: 'parts' }, ' · ', letters(d)) : null);
+const where = d => d.volumes.length ? letters(d) : poolOfMember(d.number) ? 'trong nhóm ổ' : '';
+const diskLabel = d => el('span', { className: 'dname' }, el('b', {}, diskName(d)), where(d) ? el('span', { className: 'parts' }, ' · ', where(d)) : null);
 const shorten = (text, max) => text.length > max ? text.slice(0, max - 1) + '…' : text;
 const measure = (() => {
   const context = document.createElement('canvas').getContext('2d');
@@ -569,7 +590,7 @@ function kindTerm(d) {
     case 'HardDisk': return term('hdd', 'HDD');
     case 'Ssd': return term('ssd', 'SSD');
     case 'Nvme': return term('nvme', 'NVMe');
-    case 'Virtual': return term('virtual', 'Ổ ảo');
+    case 'Virtual': return d.bus === 'Spaces' ? term('storage-spaces', 'Ổ ảo Storage Spaces') : term('virtual', 'Ổ ảo');
     default: return 'Không rõ';
   }
 }
@@ -581,6 +602,7 @@ function busTerm(d) {
     case 'Nvme': return term('nvme', 'PCIe');
     case 'Usb': return term('bus-other', 'USB');
     case 'FileBackedVirtual': case 'Virtual': return term('virtual', 'file ảo');
+    case 'Spaces': return term('storage-spaces', 'nhóm ổ');
     default: return term('bus-other', d.bus);
   }
 }
@@ -849,6 +871,28 @@ const days = dayRange(data.since.slice(0, 10), data.now.slice(0, 10));
 const periodDays = Math.round((now - since) / 86400000);
 const disks = data.disks;
 const physical = disks.filter(d => d.kind !== 'Virtual');
+
+/* Storage Spaces (DISK-HEALTH.md §10): a pool, the disks in it and the virtual disks made from it. A virtual disk is as
+   sound as the disks under it, so the page shows them together. */
+const pools = data.pools ?? [];
+const diskAt = n => disks.find(d => d.number === n);
+const poolOfMember = n => pools.find(p => p.members.some(m => m.number === n));
+const poolOfSpace = n => pools.find(p => p.spaces.some(s => s.diskNumbers.includes(n)));
+const spaceDisks = p => p.spaces.flatMap(s => s.diskNumbers).map(diskAt).filter(Boolean);
+const spaceLetters = p => spaceDisks(p).map(letters).filter(Boolean).join(' ');
+const poolLevel = p => spaceDisks(p).reduce((w, d) => worse(d.level, w), p.level);
+// What Windows says of a pool, a virtual disk or a disk: health, status, and why it is read-only or detached.
+const winText = x => {
+  const known = r => r != null && r !== 'None' && r !== 'Unknown';
+  const extra = [];
+  if (x.isReadOnly) extra.push(known(x.readOnlyReason) ? `ReadOnly: ${x.readOnlyReason}` : 'ReadOnly');
+  if ((x.status ?? []).includes('Detached') && known(x.detachedReason)) extra.push(`DetachedReason: ${x.detachedReason}`);
+  return [x.health, ...(x.status ?? []), ...extra]
+    .map(v => typeof v === 'number' ? '0x' + v.toString(16).toUpperCase() : v === 'Ok' ? 'OK' : v.replace(/([a-z])([A-Z])/g, '$1 $2'))
+    .join(' · ');
+};
+const winLevel = h => h === 'Unhealthy' ? 'Critical' : h === 'Warning' ? 'Warning' : 'Good';
+const USAGE = { AutoSelect: 'Auto-Select', ManualSelect: 'Manual-Select', HotSpare: 'Dự phòng (Hot Spare)', Retired: 'Chờ thay (Retired)', Journal: 'Journal', Unknown: '?' };
 const byLevel = [...disks].sort((a, b) => LEVEL[b.level].rank - LEVEL[a.level].rank || a.number - b.number);
 const worst = disks.reduce((w, d) => worse(d.level, w), 'Good');
 const powerEvents = data.machine.powerEvents.map(p => ({ ...p, at: time(p.time) }));
@@ -944,7 +988,8 @@ function volumeBars(d) {
 
 /* ---------- Overview ---------- */
 function overview() {
-  const count = level => disks.filter(d => d.level === level).length;
+  const count = level => physical.filter(d => d.level === level).length;
+  const poolsWorst = pools.reduce((w, p) => worse(poolLevel(p), w), 'Good');
   const flagged = byLevel.filter(d => d.level === worst && worst !== 'Good');
   const verdict = el('div', { className: 'verdict ' + LEVEL[worst].cls },
     el('div', { className: 'icon', 'aria-hidden': 'true' }, LEVEL[worst].icon),
@@ -962,6 +1007,7 @@ function overview() {
     tile('Critical', term('level-critical', 'Ổ nguy hiểm'), count('Critical')),
     tile('Warning', term('level-warning', 'Ổ nên xem lại'), count('Warning')),
     tile('Good', term('level-good', 'Ổ tốt'), count('Good')),
+    pools.length ? tile(poolsWorst, term('storage-spaces', 'Nhóm ổ Storage Spaces'), pools.length, poolsWorst === 'Good' ? 'không có phát hiện' : LEVEL[poolsWorst].text) : null,
     tile(cuts.length > 1 ? 'Warning' : null, term('unexpected-shutdowns', 'Lần máy tắt đột ngột'), cuts.length, `trong ${periodDays} ngày`),
     tile(resets > 0 ? 'Warning' : null, term('controller-resets', 'Lần card điều khiển reset'), resets, `trong ${periodDays} ngày`));
 
@@ -982,8 +1028,9 @@ function overview() {
 
   return el('section', { className: 'part', id: 'overview' },
     el('h2', {}, 'Tổng quan'), verdict, tiles, el('div', { className: 'note' }, notes),
-    el('h3', {}, data.selection ? 'Các ổ đã chọn' : 'Các ổ trong máy'), el('p', { className: 'muted small' }, 'Xếp theo mức độ, ổ cần chú ý nhất đứng trước. Thanh của mỗi phân vùng dài theo phần nó chiếm trên ổ.'),
-    el('div', { className: 'cards' }, byLevel.map(diskCard)),
+    el('h3', {}, data.selection ? 'Các ổ đã chọn' : 'Các ổ trong máy'), el('p', { className: 'muted small' }, 'Xếp theo mức độ, ổ cần chú ý nhất đứng trước. Thanh của mỗi phân vùng dài theo phần nó chiếm trên ổ.',
+      pools.length ? ' Các ổ của một nhóm Storage Spaces nằm chung một thẻ với ổ ảo tạo từ chúng.' : ''),
+    el('div', { className: 'cards' }, cardsInOrder()),
     el('h3', {}, 'Bảng chỉ số'), el('p', { className: 'muted small' }, `Mỗi hàng một ổ. Ô tô đỏ là nguy hiểm, ô tô vàng là nên xem lại; số đếm sự kiện tính trong ${periodDays} ngày gần nhất.`),
     matrix(),
     el('h3', {}, 'Lỗi theo ngày'), el('p', { className: 'muted small' }, 'Mỗi ô là một ngày; màu càng đậm thì Windows ghi càng nhiều sự kiện lỗi của ổ đó trong ngày. Rê chuột lên ô để xem chi tiết.'),
@@ -1007,6 +1054,87 @@ function diskCard(d) {
       c.powerCycles != null ? el('span', {}, term('power-cycles', 'Bật/tắt'), ' ', el('b', {}, num(c.powerCycles))) : null,
       star(d)),
     el('a', { className: 'go', href: '#disk-' + d.number }, 'Xem chi tiết →'));
+}
+
+/* The disks one by one, except those of a pool: the pool takes one card, placed by the level of its virtual disk. */
+function cardsInOrder() {
+  const grouped = new Set(pools.flatMap(p => [...p.members.map(m => m.number), ...p.spaces.flatMap(s => s.diskNumbers)]));
+  return [
+    ...pools.map(p => ({ level: poolLevel(p), number: Math.min(...p.spaces.flatMap(s => s.diskNumbers), ...p.members.map(m => m.number ?? 999)), card: () => poolCard(p) })),
+    ...byLevel.filter(d => !grouped.has(d.number)).map(d => ({ level: d.level, number: d.number, card: () => diskCard(d) })),
+  ].sort((a, b) => LEVEL[b.level].rank - LEVEL[a.level].rank || a.number - b.number).map(x => x.card());
+}
+
+function poolCard(p) {
+  const level = poolLevel(p);
+  const issues = p.findings.filter(f => f.severity !== 'Info');
+  const used = p.sizeBytes > 0 ? p.allocatedBytes / p.sizeBytes : 0;
+  const first = spaceDisks(p)[0];
+  return el('article', { className: 'dcard pool ' + LEVEL[level].cls },
+    el('div', { className: 'dcard-top' }, badge(level), el('span', { className: 'muted small' }, term('storage-spaces', 'Nhóm ổ Storage Spaces'))),
+    el('div', { className: 'dcard-name' }, `Nhóm ổ “${p.name}”`, spaceLetters(p) ? el('span', { className: 'muted' }, ' → ', spaceLetters(p)) : null),
+    p.spaces.map(s => {
+      const d = s.diskNumbers.map(diskAt).find(Boolean);
+      return el('div', { className: 'space' },
+        el('div', { className: 'small' }, el('b', {}, d && d.volumes.length ? `Ổ ảo ${letters(d)}` : `Ổ ảo “${s.name}”`), ' · ', size(s.sizeBytes), ' · ',
+          term('pool-resiliency', s.protection), ' · ', term('thin', s.isThin ? 'Thin' : 'Fixed')),
+        d && d.volumes.length ? volumeBars(d) : el('div', { className: 'small muted' }, d ? 'Ổ ảo chưa có phân vùng mang chữ ổ.' : 'Ổ ảo chưa gắn vào Windows (không có số ổ).'));
+    }),
+    el('div', { className: 'small muted' }, `${p.members.length} ổ trong nhóm · đã cấp ${size(p.allocatedBytes)} / ${size(p.sizeBytes)} (${dec(used * 100, 0)} %) tính cả bản sao · Windows báo nhóm: ${winText(p)}`),
+    issues.length ? el('ul', {}, issues.map(f => el('li', {}, icon(f.severity), el('span', {}, f.title, f.disk != null ? ` (ổ số ${f.disk})` : ''))))
+      : el('div', { className: 'small muted' }, 'Windows báo nhóm và ổ ảo bình thường; không ổ nào trong nhóm có phát hiện.'),
+    el('div', { className: 'members' }, p.members.map(m => memberCard(m))),
+    first ? el('a', { className: 'go', href: '#disk-' + first.number }, 'Xem chi tiết nhóm ổ →') : null);
+}
+
+/* A disk of a pool: DonO's own check of it, and what Windows says of it as part of the pool. */
+function memberCard(m) {
+  const d = m.number != null ? diskAt(m.number) : null;
+  const level = m.isMissing ? 'Critical' : worse(d ? d.level : 'Good', winLevel(m.health));
+  const c = d ? counters(d) : {};
+  const issues = d ? d.findings.filter(f => f.severity !== 'Info') : [];
+  return el('div', { className: 'mcard ' + LEVEL[level].cls },
+    el('div', { className: 'dcard-top' }, badge(level), el('span', { className: 'muted small' }, m.number != null ? term('disk-number', `Ổ số ${m.number}`) : 'Không có số ổ')),
+    el('b', {}, d ? diskName(d) : [m.name, m.serial].filter(Boolean).join(' – ')),
+    el('div', { className: 'muted' }, size(m.sizeBytes), d ? [' · ', kindTerm(d)] : null, ' · nhóm đã dùng ', size(m.allocatedBytes)),
+    m.isMissing ? el('div', {}, icon('Critical'), ' Windows mất liên lạc với ổ này.') : null,
+    m.usage !== 'AutoSelect' ? el('div', { className: 'muted' }, 'Vai trò: ', USAGE[m.usage] ?? m.usage) : null,
+    !m.isMissing && winLevel(m.health) !== 'Good' ? el('div', {}, icon(winLevel(m.health)), ' Windows báo: ', winText(m)) : null,
+    issues.length ? el('ul', {}, issues.slice(0, 2).map(f => el('li', {}, icon(f.severity), el('span', {}, f.title)))) : null,
+    d ? el('div', { className: 'stats' },
+      c.temperatureC != null ? el('span', {}, term('temperature', 'Nhiệt độ'), ' ', el('b', {}, `${c.temperatureC} °C`)) : null,
+      c.powerOnHours != null ? el('span', {}, term('power-on-hours', 'Giờ chạy'), ' ', el('b', {}, num(c.powerOnHours))) : null, star(d))
+      : m.isMissing ? null : el('div', { className: 'muted' }, 'Không có trong báo cáo này.'),
+    d ? el('a', { className: 'go', href: '#disk-' + d.number }, 'Xem chi tiết →') : null);
+}
+
+/* The pool in full, for the detail of its virtual disk and of each of its disks. */
+function poolDetails(p) {
+  const used = p.sizeBytes > 0 ? p.allocatedBytes / p.sizeBytes : 0;
+  const head = cols => el('thead', {}, el('tr', {}, cols.map(([text, num]) => el('th', { className: num ? 'num' : null }, text))));
+  const spaces = p.spaces.map(s => {
+    const d = s.diskNumbers.map(diskAt).find(Boolean);
+    return el('tr', {}, el('td', {}, s.name), el('td', {}, d ? el('a', { href: '#disk-' + d.number }, letters(d) || `ổ số ${d.number}`) : '–'),
+      el('td', {}, term('pool-resiliency', s.protection)), el('td', { className: 'num' }, s.columns ? num(s.columns) : '–'), el('td', {}, term('thin', s.isThin ? 'Thin' : 'Fixed')),
+      el('td', { className: 'num' }, size(s.sizeBytes)), el('td', { className: 'num' }, size(s.footprintBytes)), el('td', {}, winText(s)));
+  });
+  const members = p.members.map(m => {
+    const d = m.number != null ? diskAt(m.number) : null;
+    return el('tr', {}, el('td', {}, m.number == null ? '–' : d ? el('a', { href: '#disk-' + m.number }, String(m.number)) : String(m.number)),
+      el('td', {}, m.name), el('td', {}, m.serial || '–'), el('td', {}, USAGE[m.usage] ?? m.usage),
+      el('td', { className: 'num' }, size(m.sizeBytes)), el('td', { className: 'num' }, size(m.allocatedBytes)), el('td', {}, winText(m)),
+      el('td', {}, m.isMissing ? badge('Critical', 'Mất liên lạc') : d ? badge(d.level) : '–'));
+  });
+  return [
+    el('p', {}, `Nhóm ổ “${p.name}”: ${p.members.length} ổ, ${size(p.sizeBytes)}; đã cấp ${size(p.allocatedBytes)} (${dec(used * 100, 0)} %), tính cả các bản sao. Windows báo nhóm: ${winText(p)}.`,
+      p.spaces.some(s => s.isThin) ? [' ', term('thin', 'Ngưỡng cảnh báo hết chỗ'), `: ${p.alertPercent} %.`] : null),
+    el('h4', {}, 'Ổ ảo tạo từ nhóm'),
+    el('div', { className: 'scroll' }, el('table', {},
+      head([['Tên'], ['Chữ ổ'], ['Kiểu bảo vệ'], ['Số cột', true], ['Cấp phát'], ['Dung lượng', true], ['Chiếm trong nhóm', true], ['Windows báo']]), el('tbody', {}, spaces))),
+    el('h4', { style: 'margin-top:14px' }, 'Các ổ trong nhóm'),
+    el('div', { className: 'scroll' }, el('table', {},
+      head([['Số'], ['Model'], ['Serial'], ['Vai trò'], ['Dung lượng', true], ['Nhóm đã dùng', true], ['Windows báo'], ['Dọn Ổ đánh giá']]), el('tbody', {}, members))),
+    el('p', { className: 'muted small' }, 'Cột "Windows báo" là tình trạng (HealthStatus, OperationalStatus) mà Windows ghi cho nhóm, ổ ảo và từng ổ. Cột "Dọn Ổ đánh giá" là kết quả kiểm tra SMART và nhật ký của từng ổ, xem ở phần chi tiết của ổ đó.')];
 }
 
 /* Overview table: one row per disk, one column per signal, coloured by its own severity. */
@@ -1056,7 +1184,7 @@ function matrix() {
   ];
   const head = el('tr', {}, el('th', {}, 'Ổ'), el('th', {}, 'Tình trạng'), columns.map(c => el('th', { className: 'num' }, term(c.term, c.name))));
   const rows = byLevel.map(d => el('tr', {},
-    el('td', {}, el('a', { href: '#disk-' + d.number }, el('b', {}, diskName(d))), el('div', { className: 'small muted' }, letters(d) || 'không có chữ ổ', ' ', star(d))),
+    el('td', {}, el('a', { href: '#disk-' + d.number }, el('b', {}, diskName(d))), el('div', { className: 'small muted' }, where(d) || 'không có chữ ổ', ' ', star(d))),
     el('td', {}, badge(d.level)),
     columns.map(col => {
       const v = col.cell(d);
@@ -1089,7 +1217,7 @@ function machineList(compact) {
 let picker = null, diskHost = null;
 function diskDetails() {
   picker = el('select', { id: 'disk-picker', onchange: () => { history.replaceState(null, '', '#disk-' + picker.value); showDisk(+picker.value); } },
-    byLevel.map(d => el('option', { value: String(d.number) }, `${LEVEL[d.level].icon}  ${diskName(d)}${d.volumes.length ? ' · ' + letters(d) : ''}  (${LEVEL[d.level].text})`)));
+    byLevel.map(d => el('option', { value: String(d.number) }, `${LEVEL[d.level].icon}  ${diskName(d)}${where(d) ? ' · ' + where(d) : ''}  (${LEVEL[d.level].text})`)));
   diskHost = el('div');
   return el('section', { className: 'part', id: 'disk' },
     el('h2', {}, 'Chi tiết ổ'),
@@ -1125,10 +1253,16 @@ function diskSection(d) {
       fact(term('smart', 'Nguồn số liệu'), sourceText(d)),
       fact('Lần đọc số liệu', d.latest ? fmtTime(time(d.latest.time)) : '–')),
   ];
+  const memberOf = poolOfMember(d.number), pool = memberOf ?? poolOfSpace(d.number);
+  if (memberOf) parts.push(el('div', { className: 'note' }, el('p', {}, icon('Info'), ' Ổ này thuộc ', term('storage-spaces', 'nhóm ổ'), ` “${memberOf.name}”`,
+    spaceLetters(memberOf) ? `, chứa một phần dữ liệu của ${spaceLetters(memberOf)}` : '',
+    '. Nó không có phân vùng mang chữ ổ nhưng không phải ổ trống: đừng format, chia phân vùng hay xoá ổ này.')));
   const issues = d.findings;
   parts.push(fold('Phát hiện', issues.length ? el('div', { className: 'panel' }, issues.map(findingRow))
-    : el('p', { className: 'muted' }, d.kind === 'Virtual' ? 'Ổ ảo: không có SMART và không xét mất kết nối.' : 'Không có phát hiện nào trong khoảng xét.'),
+    : el('p', { className: 'muted' }, d.bus === 'Spaces' ? 'Windows báo nhóm và ổ ảo bình thường; không ổ nào trong nhóm có phát hiện.'
+      : d.kind === 'Virtual' ? 'Ổ ảo: không có SMART và không xét mất kết nối.' : 'Không có phát hiện nào trong khoảng xét.'),
   { level: worstOf(issues) ?? 'Good', count: `${issues.length} phát hiện` }));
+  if (pool) parts.push(fold('Nhóm ổ Storage Spaces', poolDetails(pool), { level: poolLevel(pool), count: `${pool.members.length} ổ`, open: !memberOf }));
   if (d.volumes.length) parts.push(fold('Phân vùng', [volumeBars(d), volumesTable(d)], { count: `${d.volumes.length}` }));
   const tiles = counterTiles(d);
   if (tiles.length) parts.push(fold('Chỉ số chính', [star(d) ? el('p', { className: 'muted small' }, 'Số có dấu * lấy từ lần đọc gần nhất của CrystalDiskInfo.') : null, el('div', { className: 'tiles' }, tiles)]));

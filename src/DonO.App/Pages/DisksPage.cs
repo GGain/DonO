@@ -308,13 +308,14 @@ public sealed class DisksPage : RunPage
     private void Show(DiskHealthReport report)
     {
         var vietnamese = CultureInfo.GetCultureInfo("vi-VN");
+        var members = report.Pools.SelectMany(p => p.Pool.MemberNumbers).ToHashSet();
         foreach (var health in report.Disks.OrderBy(h => h.Disk.Number))
         {
             var disk = health.Disk;
             var counters = health.Latest?.Counters;
             Disks.Add(new DiskRow(
                 disk.Number,
-                string.Join(" ", disk.Volumes.Select(v => v.Letter)),
+                members.Contains(disk.Number) ? "(nhóm ổ)" : string.Join(" ", disk.Volumes.Select(v => v.Letter)),
                 disk.Model,
                 DiskText.Kind(disk),
                 DiskText.Size(disk.SizeBytes),
@@ -327,6 +328,15 @@ public sealed class DisksPage : RunPage
         foreach (var finding in report.MachineFindings)
         {
             MachineFindings.Add(Finding(finding));
+        }
+
+        // A pool's disks have no drive letter but hold the data of its virtual disks (docs/disks/DISK-HEALTH.md §10).
+        string LettersOf(int number) => string.Join(" ", report.Disks.FirstOrDefault(h => h.Disk.Number == number)?.Disk.Volumes.Select(v => v.Letter) ?? []);
+        foreach (var pool in report.Pools)
+        {
+            var level = report.Disks.Where(h => pool.Pool.SpaceNumbers.Contains(h.Disk.Number)).Select(h => h.Level).Append(pool.Level).Max();
+            Note(level switch { HealthLevel.Critical => NoteKind.Error, HealthLevel.Warning => NoteKind.Warning, _ => NoteKind.Info },
+                $"{DiskText.Pool(pool, LettersOf)} Các ổ của nhóm không có chữ ổ nhưng đang chứa dữ liệu của ổ ảo: đừng format, chia phân vùng hay xoá chúng.");
         }
 
         Worst = report.Disks.Select(h => h.Level).DefaultIfEmpty(HealthLevel.Good).Max();

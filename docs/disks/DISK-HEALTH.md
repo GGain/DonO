@@ -1,6 +1,6 @@
 # Dọn Ổ — Thông tin và tình trạng ổ đĩa (DISK-HEALTH.md)
 
-> Thiết kế phần đọc thông tin ổ, đọc lỗi ổ trong nhật ký Windows và cảnh báo bất thường: lệnh `dono-cli disks`, mã trong `src/DonO.Core/Disks` và `src/DonO.Native/PhysicalDiskReader.cs`.
+> Thiết kế phần đọc thông tin ổ, đọc lỗi ổ trong nhật ký Windows và cảnh báo bất thường: lệnh `dono-cli disks`, mã trong `src/DonO.Core/Disks`, `src/DonO.Native/PhysicalDiskReader.cs` và `src/DonO.Native/StoragePoolReader.cs` (nhóm ổ Storage Spaces, §10).
 > Nghĩa của từng chỉ số SMART theo hãng: [SMART-ATTRIBUTES.md](SMART-ATTRIBUTES.md). Số đo trên ổ thật và kịch bản chạy thử: §9.2, §9.3.
 > Yêu cầu: [REQUIREMENTS FR-26](../REQUIREMENTS.md). Kiến trúc: [DESIGN §A2, §A5.3](../DESIGN.md).
 
@@ -18,7 +18,7 @@ Các công cụ hiện có chỉ đọc SMART và so với ngưỡng của hãng
 
 ## 2. Mục tiêu và nguyên tắc
 
-- **Chỉ đọc.** Chỉ gửi truy vấn thiết bị (IOCTL) và đọc nhật ký Windows. Không đọc sector, không đọc file nào trên ổ, không ghi gì lên ổ được kiểm tra. Thứ duy nhất được ghi là file lịch sử của DonO trong `%LOCALAPPDATA%\DonO` (DESIGN I-12).
+- **Chỉ đọc.** Chỉ gửi truy vấn thiết bị (IOCTL), hỏi Windows trạng thái của nhóm ổ Storage Spaces (WMI, §10.1) và đọc nhật ký Windows. Không đọc sector, không đọc file nào trên ổ, không ghi gì lên ổ được kiểm tra. Thứ duy nhất được ghi là file lịch sử của DonO trong `%LOCALAPPDATA%\DonO` (DESIGN I-12).
 - **Không cần quyền admin** cho phần lớn thông tin. Quyền admin chỉ thêm SMART của ổ nằm sau card SAS/RAID (§3.2).
 - **Nhẹ cho ổ yếu.** Không có thao tác nào bắt ổ quay hay đọc dữ liệu. Phần lớn thời gian chạy là đọc nhật ký Windows (§3.3).
 - **Giải thích được.** Mỗi cảnh báo nói *cái gì*, *bao nhiêu lần*, *lúc nào*, và *nên làm gì*, bằng lời của người không rành kỹ thuật.
@@ -26,6 +26,8 @@ Các công cụ hiện có chỉ đọc SMART và so với ngưỡng của hãng
 - **Không quyết định thay người dùng.** Lệnh chỉ báo cáo. Việc sao lưu, thay cáp hay chạy chkdsk là của người dùng.
 
 ## 3. Nguồn dữ liệu
+
+Nguồn riêng của nhóm ổ Storage Spaces (WMI) ở §10.1.
 
 ### 3.1 Thiết bị (DonO.Native)
 
@@ -143,8 +145,11 @@ DiskHealthReport ── Disks: DiskHealth(Disk, Level, Findings, Latest)
 - `DiskFinding(Code, Severity)` cùng `Detail`, `Count`, `Before`, `After`, `Expected`, `Since`, `Until`, `Times`. Lõi chỉ trả về mã và số liệu. Lời giải thích tiếng Việt nằm ở lớp giao diện (`DiskText`).
 - `Severity`: `Info`, `Warning`, `Critical`. Mức của ổ (`HealthLevel`) là mức cao nhất trong các phát hiện, trừ `Info`.
 - Analyzer nhận `now` từ ngoài vào, nên test được với thời gian cố định.
+- `DiskHealthReport.Pools`: mỗi nhóm ổ Storage Spaces một `PoolHealthReport` (nhóm, mức, phát hiện). `DiskFinding.Disk` cho biết phát hiện về nhóm nói tới ổ thành viên nào. Chi tiết ở §10.2.
 
 ## 5. Quy tắc cảnh báo
+
+Quy tắc riêng cho nhóm ổ và ổ ảo Storage Spaces ở §10.3.
 
 ### 5.1 Từng ổ
 
@@ -286,7 +291,7 @@ dono-cli disks [DRIVES...] [--days <N>] [--json] [--html <PATH> | --no-html] [--
 
 | Tuỳ chọn | Ý nghĩa |
 |---|---|
-| `[DRIVES...]` | Ổ cần kiểm tra, có thể ghi nhiều ổ: chữ ổ (`J`, `J:` hay `J:\`) chọn ổ chứa phân vùng đó, số ổ (`3`, cột Số của bảng) chọn đúng ổ đó, kể cả ổ không có chữ ổ như ổ thành viên của Storage Pool. Không ghi thì kiểm tra mọi ổ. Xem §8.2. |
+| `[DRIVES...]` | Ổ cần kiểm tra, có thể ghi nhiều ổ: chữ ổ (`J`, `J:` hay `J:\`) chọn ổ chứa phân vùng đó, số ổ (`3`, cột Số của bảng) chọn đúng ổ đó, kể cả ổ không có chữ ổ như ổ thành viên của Storage Pool. Chọn chữ ổ của ổ ảo Storage Spaces thì các ổ trong nhóm của nó cũng được chọn (§10.4). Không ghi thì kiểm tra mọi ổ. Xem §8.2. |
 | `--days <N>` | Xét N ngày gần nhất, 1–3650, mặc định 30. |
 | `--json` | Xuất `DiskHealthReport` dạng JSON (camelCase, enum dạng chữ) thay vì bảng. Khi đó báo cáo HTML chỉ được ghi nếu có `--html`, để kịch bản chạy nhiều lần không để lại file. |
 | `--html <PATH>` | Chỗ ghi báo cáo HTML (§8.1). Mỗi lần chạy đều ghi báo cáo; không có `--html` thì ghi vào `Documents\DonO`. `PATH` là thư mục khi nó đã là thư mục, kết thúc bằng `\`, hoặc không có đuôi; khi đó tên báo cáo kèm thời gian bắt đầu chạy: `o-dia_2026-12-13_14-30-05.html`. `PATH` có đuôi (`o-dia.html`) thì ghi đúng file đó, lần sau ghi đè. Thư mục chưa có thì tự tạo. Bảng hoặc JSON vẫn in ra như thường; với `--json`, dòng "Đã ghi báo cáo HTML" đi ra stderr. |
@@ -300,6 +305,7 @@ Bảng in ra gồm các cột Số, Phân vùng, Model, Serial, Loại, Dung lư
 - Loại ghi "(card SAS)" khi ổ nằm sau card SAS/RAID.
 - Dấu `*` đánh dấu số liệu lấy từ CrystalDiskInfo.
 - Serial dài hơn 20 ký tự được rút gọn.
+- Phân vùng ghi "(nhóm ổ)" cho ổ thuộc nhóm ổ Storage Spaces. Sau bảng, mỗi nhóm có một dòng tóm tắt (§10.4).
 
 Sau bảng là phần giải thích theo từng ổ (✖ Critical, ! Warning, i Info), rồi phần "Toàn máy", rồi một dòng kết luận. Mỗi lỗi kèm tối đa 5 thời điểm gần nhất.
 
@@ -331,6 +337,7 @@ Một file HTML duy nhất, mở được khi không có mạng. Template `src/D
 - **Ngưỡng SMART chỉ có khi chạy với quyền quản trị.** Windows chỉ trả ngưỡng hỏng qua lệnh SMART READ THRESHOLDS bằng pass-through, lệnh này cần quyền quản trị; đường không cần quyền (`IOCTL_STORAGE_PREDICT_FAILURE`) chỉ có giá trị. `smartThresholdsRead` trong dữ liệu cho biết đã đọc được chưa; chưa thì cột ngưỡng là "–" kèm một dòng giải thích. CrystalDiskInfo luôn chạy với quyền quản trị nên luôn có ngưỡng.
 - **Toàn máy:** các phát hiện chung (gập/mở được, mang màu phát hiện nặng nhất) và lịch bật/tắt máy: trục ngang là ngày, trục dọc là giờ trong ngày (0h ở dưới, 24h ở trên). Mỗi sự kiện có màu và hình riêng: bật máy ▲ xanh dương, khởi động lại △ xanh dương rỗng, thức dậy ● xanh ngọc, ngủ ◆ vàng, tắt máy ■ màu chữ, tắt đột ngột ✖ đỏ. Ở dạng bảng, hàng tắt đột ngột được tô đỏ và in đậm. Bộ màu đã qua kiểm tra mù màu cho mọi cặp ở cả hai chế độ.
 - **Giải thích thuật ngữ, gập sẵn:** mọi chữ có gạch chân chấm đều có tooltip ngắn khi rê chuột hoặc tab tới; bấm vào thì trang mở phần giải thích (và nhóm chứa nó) rồi nhảy tới mục đó (`#g-<khoá>`). Gồm danh sách các loại cảnh báo (`#rule-<mã>`), các nhóm thuật ngữ, bảng các chỉ số SMART thường gặp (`#smart-<ID>`), chỉ số SMART theo hãng và dòng ổ (`#smart-family-<id>`) và nguồn tài liệu, mỗi phần là một mục gập riêng. Bảng chỉ số đi kèm chú thích các mức tin cậy.
+- **Nhóm ổ Storage Spaces:** thẻ của nhóm, ô số ở tổng quan, mục "Nhóm ổ Storage Spaces" trong chi tiết ổ ảo và ổ thành viên (§10.4).
 - **Biểu đồ không chỉ dựa vào chuột.** Mỗi biểu đồ có tooltip, và có "Xem dạng bảng" với cùng số liệu. Màu trạng thái luôn đi kèm biểu tượng và chữ. Có chế độ tối theo cài đặt của Windows, và vẽ lại khi đổi cỡ cửa sổ hoặc khi mở một mục đang gập.
 
 ### 8.2 Chỉ kiểm tra một số ổ
@@ -350,7 +357,7 @@ Một file HTML duy nhất, mở được khi không có mạng. Template `src/D
 
 ### 9.1 Test tự động
 
-`tests/DonO.Core.Tests/Disks`, `tests/DonO.Workflows.Tests` và `tests/DonO.Cli.Tests`:
+`tests/DonO.Core.Tests/Disks`, `tests/DonO.Workflows.Tests`, `tests/DonO.Cli.Tests` và `tests/DonO.Integration.Tests`:
 
 - **`DeviceFixtures`**: câu trả lời thật của thiết bị, ghi theo model ổ, không có serial (§9.2).
   - Bảng SMART và Device Statistics của Seagate ST2000DM008: 50 lần bật/tắt, 8.796 giờ, 38 °C, 20 lần rút đầu đọc.
@@ -396,6 +403,19 @@ Một file HTML duy nhất, mở được khi không có mạng. Template `src/D
   - mỗi dòng SMART mang tên bộ đếm DonO đọc từ nó (`role`), để trang tô đúng dòng có phát hiện;
   - mọi thuật ngữ trang dùng đều có trong phần giải thích;
   - lịch sử không đọc được đi vào trang dưới dạng lý do, không kèm đường dẫn hay thông báo của hệ thống.
+- **`StoragePoolTests`** (DonO.Core.Tests): nhóm ổ Storage Spaces (§10), dựng theo một nhóm thật gồm hai ổ cứng 8 TB và hai ổ 18 TB, ổ ảo Mirror 2 bản sao, Thin; serial là giả. Kiểm tra:
+  - nhóm bình thường: ổ ảo Tốt, không có `PoolUnread`;
+  - một ổ thành viên nguy hiểm theo kiểm tra của DonO, hoặc Windows báo Predictive Failure: ổ ảo và nhóm thành nguy hiểm, phát hiện mang số ổ;
+  - mất một ổ: `PoolMemberMissing` kèm tên và serial, ổ ảo thiếu bản sao;
+  - đang dựng lại (In Service): Nên xem lại, không phải thiếu bản sao;
+  - ổ ảo Detached vì thiếu ổ là nguy hiểm, kể cả khi không có ổ nào mang số của nó; Detached By Policy chỉ là `SpaceOffline`;
+  - nhóm chỉ đọc vì phần lớn ổ hỏng là nguy hiểm;
+  - nhóm Thin đã cấp quá ngưỡng; ổ đầy nhất không còn chỗ để dựng lại; nhóm vừa đúng số ổ của một dải (Info);
+  - không đọc được nhóm (`null` hay rỗng): ổ ảo có `PoolUnread`;
+  - chọn chữ ổ của ổ ảo thì chọn cả các ổ trong nhóm (`WithMembers`);
+  - đổi mã của WMI (sức khoẻ, trạng thái, lý do chỉ đọc và Detached, vai trò, Thin, ngưỡng cảnh báo; mã lạ in dạng hex) và độ rộng dải.
+- **`StoragePoolReportTests`** (DonO.Workflows.Tests): nhóm có trong dữ liệu của trang; một ổ thành viên nguy hiểm làm chữ ổ của ổ ảo thành nguy hiểm ở bước kiểm tra ổ của `dupes` (`DiskCheck.Drives`); dòng tóm tắt của nhóm ở console; lời mô tả kiểu bảo vệ.
+- **`StoragePoolReaderTests`** (DonO.Integration.Tests): đọc WMI thật trên máy chạy test, không cần quyền admin. Nhóm "Primordial" (máy nào cũng có, kể cả máy không dùng Storage Spaces) được đọc đủ ổ, số ổ, dung lượng và mã sức khoẻ hợp lệ; đọc các nhóm thật không trả về `null` kể cả khi máy không có nhóm nào.
 - **`HelpTests`** (DonO.Cli.Tests): `disks --help` có mục "CẦN NHẬP GÌ" (`[DRIVES]`, nên dùng, tuỳ chọn nào cần giá trị, chỗ ghi báo cáo mặc định `Documents\DonO`) và ví dụ; trợ giúp chung liệt kê `disks` và chỉ tới `dono-cli disks --help`; `dono-cli help disks` chạy như `disks --help`.
 - **`DisksSettingsTests`** (DonO.Cli.Tests): báo cáo HTML được ghi mặc định; với `--json` chỉ khi có `--html`; `--no-html` không ghi và không dùng được cùng `--html`; `[DRIVES]` nhận chữ ổ hoặc số ổ, không ghi là mọi ổ, viết sai thì báo lỗi; ổ đã chọn mà không thấy được báo trước phần lịch sử.
 - **`DiskCheckNotesTests`** (DonO.Workflows.Tests, CLI và GUI dùng chung): lịch sử không đọc được thì nói file nào, lý do, và lần đọc này chưa được lưu (trừ khi `--no-save`), kèm chi tiết và cách sửa; không ghi được thì nói kết quả vẫn đủ; lỗi khác dùng nguyên thông báo của hệ thống; không có lỗi thì chỉ in đường dẫn file lịch sử, với `--no-save` thêm "(lần này không lưu)"; file bị chương trình khác mở thì gợi ý có thể Dọn Ổ đang chạy ở một cửa sổ khác.
@@ -430,9 +450,152 @@ Cấu hình: Windows 10 hoặc 11, khoảng xét 30 ngày. Càng có nhiều lo�
 | Chạy lại có quyền admin, hoặc từ màn hình Ổ đĩa của `DonO.exe` qua tiến trình phụ | Ổ sau card SAS có SMART; số lần bật/tắt và sector đã thay thế khớp với CrystalDiskInfo |
 | Máy có lịch sử CrystalDiskInfo | Lịch sử hiện ngay ở lần chạy đầu (§7.2), kể cả với ổ sau card SAS khi chưa có quyền admin |
 | Ổ có C0 bằng C1 | Không có cảnh báo mất điện; báo cáo ghi C0 là số lần thu đầu đọc, kèm lý do |
-| Storage Pool | Volume của pool được đánh giá theo ổ ảo; báo cáo chưa cho thấy ổ ảo gồm những ổ thật nào (§11) |
+| Máy có Storage Pool, mọi ổ bình thường | Mỗi nhóm có một dòng (console), một ghi chú (màn hình Ổ đĩa) và một thẻ (HTML). Kiểu bảo vệ, số bản sao, dung lượng và phần đã cấp khớp với `Get-StoragePool` và `Get-VirtualDisk`. Ổ thành viên ghi "(nhóm ổ)"; ổ ảo ở mức Tốt |
+| `dono-cli disks <chữ ổ của ổ ảo>` | Các ổ trong nhóm cũng được kiểm tra và hiện trong bảng, cùng dòng tóm tắt của nhóm |
+| Trên máy ảo thử có nhóm Mirror (ví dụ VM Hyper-V gắn vài ổ VHDX): tắt máy, gỡ một ổ của nhóm, bật lại | Nhóm và ổ ảo nguy hiểm: "Mất ổ trong nhóm" kèm tên ổ, "Ổ ảo thiếu bản sao". Gắn lại ổ, chạy `Repair-VirtualDisk`, chờ xong rồi chạy lại: hết hai phát hiện này |
+| Trên máy ảo thử: `Disconnect-VirtualDisk`, chạy lại, rồi `Connect-VirtualDisk` | Lần đầu ổ ảo có "Ổ ảo đang tách" (Nên xem lại), không phải "Ổ ảo hỏng"; sau khi gắn lại thì hết |
+| Trên máy ảo thử có ổ ảo Thin: `Set-StoragePool -ThinProvisioningAlertThresholds` thấp hơn phần đã cấp | "Nhóm ổ sắp hết chỗ" với ngưỡng vừa đặt |
 | So với kiểm tra thủ công (CrystalDiskInfo, Event Viewer) | Ổ có sector đã thay thế tăng, hay có lỗi mất kết nối và không phản hồi trong nhật ký, nhận đúng mức cảnh báo theo §5 |
 | Chạy với `--no-save` | File lịch sử không đổi (so SHA-256 trước và sau) |
+
+## 10. Nhóm ổ Storage Spaces
+
+Storage Spaces của Windows gộp nhiều ổ thật thành một nhóm (pool), rồi tạo từ nhóm đó các ổ ảo. Ổ ảo mang chữ ổ và hiện như một ổ riêng (loại kết nối `Spaces`), nhưng không có SMART. Các ổ thật trong nhóm thì không có phân vùng mang chữ ổ. Nếu chỉ xét từng ổ riêng lẻ:
+- ổ ảo luôn "Tốt", kể cả khi một ổ bên dưới sắp hỏng hay đã mất;
+- ổ thật trong nhóm trông như ổ trống, dễ bị format nhầm;
+- bước kiểm tra ổ trước khi tìm trùng ([DUPES.md §4.3](../dupscan/DUPES.md)) cho rằng đọc ổ ảo là an toàn.
+
+Vì vậy DonO đọc thêm cấu hình và trạng thái của nhóm mà Windows đang giữ, rồi xếp mức của ổ ảo theo điều tệ nhất của nhóm, của chính ổ ảo và của các ổ bên dưới.
+
+### 10.1 Nguồn dữ liệu
+
+`StoragePoolReader.ReadAll` (DonO.Native) truy vấn WMI, namespace `root\Microsoft\Windows\Storage`. Đây là cùng dữ liệu mà `Get-StoragePool`, `Get-VirtualDisk` và `Get-PhysicalDisk` trong PowerShell cho thấy.
+- Không cần quyền admin.
+- Dùng COM `WbemScripting.SWbemLocator` có sẵn trong Windows, nên không thêm thư viện nào.
+- Chỉ là truy vấn trạng thái; không đọc dữ liệu nào trên ổ.
+
+| Lớp WMI | Lấy qua | Thuộc tính dùng |
+|---|---|---|
+| `MSFT_StoragePool` | `IsPrimordial = FALSE`, tức là bỏ nhóm "Primordial" chứa các ổ chưa vào nhóm nào | `FriendlyName`, `HealthStatus`, `OperationalStatus`, `IsReadOnly`, `ReadOnlyReason`, `Size`, `AllocatedSize`, `ThinProvisioningAlertThresholds` |
+| `MSFT_PhysicalDisk` | `MSFT_StoragePoolToPhysicalDisk` | `DeviceId` (số ổ; rỗng khi Windows không thấy ổ), `FriendlyName`, `SerialNumber`, `Usage`, `HealthStatus`, `OperationalStatus`, `Size`, `AllocatedSize` |
+| `MSFT_VirtualDisk` | `MSFT_StoragePoolToVirtualDisk` | `FriendlyName`, `ResiliencySettingName`, `NumberOfDataCopies`, `PhysicalDiskRedundancy`, `NumberOfColumns`, `ProvisioningType`, `HealthStatus`, `OperationalStatus`, `DetachedReason`, `Size`, `FootprintOnPool`, `AllocatedSize` |
+| `MSFT_Disk` | `MSFT_VirtualDiskToDisk` | `Number`: số ổ của ổ ảo, để nối với ổ ở §3.1 |
+
+Các mã được đọc theo tài liệu của Microsoft về từng lớp (§10.5):
+
+| Thuộc tính | Giá trị DonO dùng |
+|---|---|
+| `HealthStatus` | 0 Healthy, 1 Warning, 2 Unhealthy, 5 Unknown |
+| `OperationalStatus` | 2 OK, 3 Degraded, 5 Predictive Failure, 11 In Service, 12 No Contact, 13 Lost Communication. Của nhóm có thêm 0x8000 Majority Disks Unhealthy; của ổ ảo có thêm 0xD002 Detached, 0xD003 Incomplete. Mã DonO chưa biết được giữ nguyên và in dạng hex. |
+| `ReadOnlyReason` (nhóm) | 0 Unknown, 1 None, 2 By Policy, 3 Majority Disks Unhealthy |
+| `DetachedReason` (ổ ảo) | 0 Unknown, 1 None, 2 By Policy, 3 Majority Disks Unhealthy, 4 Incomplete. Chỉ có nghĩa khi ổ ảo đang Detached. |
+| `Usage` (ổ thật) | 1 Auto-Select, 2 Manual-Select, 3 Hot Spare, 4 Retired, 5 Journal. Ổ giữ dữ liệu (`HoldsData`) là ổ không phải Hot Spare, Retired hay Journal. |
+| `ProvisioningType` | 1 Thin, 2 Fixed |
+| `ThinProvisioningAlertThresholds` | Phần trăm của nhóm. DonO lấy ngưỡng nhỏ nhất trong khoảng 1–100; không có thì dùng 70 %, mặc định của Windows. |
+
+**Khi nào đọc.**
+- `DiskHealthCheck` đọc các nhóm ở mỗi lần kiểm tra: `dono-cli disks`, màn hình Ổ đĩa, và bước kiểm tra ổ của `dupes`.
+- Tiến trình phụ có quyền quản trị (§3.2) chỉ đọc lại nhóm khi có chọn ổ, để biết cần hỏi SMART của ổ thành viên nào (§10.4).
+- Không đọc được (WMI lỗi, dịch vụ quản lý lưu trữ không chạy) thì `ReadAll` trả về `null`. Mọi phần khác vẫn chạy; ổ ảo được đánh dấu `PoolUnread` (§10.3).
+
+### 10.2 Mô hình và cách xếp mức ổ ảo
+
+- `StoragePool.From` đổi dữ liệu thô thành ba kiểu:
+  - `StoragePool`: tên, `Health`, `Status`, `IsReadOnly`, `ReadOnlyReason`, dung lượng và phần đã cấp, `AlertPercent`, `Members`, `Spaces`;
+  - `PoolMember`: một ổ thật. `Number` là `null` khi Windows không thấy ổ. `IsMissing` khi không có số ổ, hoặc Windows báo No Contact hay Lost Communication;
+  - `PoolSpace`: một ổ ảo, gồm kiểu bảo vệ, số bản sao (`Copies`), số ổ chịu hỏng (`Redundancy`), số cột (`Columns`), `IsThin`, trạng thái, `DetachedReason` và số ổ của nó.
+- `StoragePoolAnalyzer.Analyze` là hàm thuần. Nó nhận một nhóm và kết quả §5 của các ổ, rồi trả về phát hiện chung của nhóm và phát hiện riêng của từng ổ ảo.
+- `DiskHealthAnalyzer.Analyze` nhận thêm danh sách nhóm:
+  - xét từng ổ như §5;
+  - chép phát hiện chung của nhóm và phát hiện riêng vào ổ ảo tương ứng, rồi tính lại mức của ổ ảo;
+  - trả thêm `DiskHealthReport.Pools`: mỗi nhóm một `PoolHealthReport` (nhóm, mức, phát hiện).
+- `DiskFinding.Disk` cho biết phát hiện nói về ổ thành viên nào.
+
+Sơ đồ dưới cho thấy mức của ổ ảo, và vì thế mức của chữ ổ trên nó, được ghép từ những nguồn nào.
+
+```mermaid
+flowchart LR
+    own["Kiểm tra của Dọn Ổ<br/>trên từng ổ thành viên (§5)"]
+    winDisk["Windows báo từng ổ<br/>MSFT_PhysicalDisk"]
+    winPool["Windows báo nhóm<br/>MSFT_StoragePool"]
+    room["Dung lượng, số ổ, kiểu bảo vệ<br/>(chỗ để dựng lại, ngưỡng Thin)"]
+    winSpace["Windows báo ổ ảo<br/>MSFT_VirtualDisk"]
+    analyzer["StoragePoolAnalyzer.Analyze"]
+    common["Phát hiện chung của nhóm"]
+    single["Phát hiện riêng của ổ ảo"]
+    level["Mức của ổ ảo<br/>(mức cao nhất)"]
+    letters["Chữ ổ trên ổ ảo<br/>(báo cáo, chọn bản nên giữ khi tìm trùng)"]
+    own --> analyzer
+    winDisk --> analyzer
+    winPool --> analyzer
+    room --> analyzer
+    winSpace --> analyzer
+    analyzer --> common
+    analyzer --> single
+    common -- "chép vào mọi ổ ảo của nhóm" --> level
+    single --> level
+    level --> letters
+```
+
+Phát hiện chung được chép vào mọi ổ ảo của nhóm. Vì vậy một ổ thành viên nguy hiểm làm mọi ổ ảo của nhóm thành nguy hiểm, vì DonO không biết phần nào của ổ ảo nằm trên ổ nào (§11).
+
+### 10.3 Quy tắc
+
+Phát hiện chung của nhóm:
+
+| Mã | Điều kiện | Mức | Vì sao |
+|---|---|---|---|
+| `PoolUnhealthy` | Nhóm Unhealthy, có trạng thái Majority Disks Unhealthy, hoặc chỉ đọc (`IsReadOnly`) với `ReadOnlyReason` Majority Disks Unhealthy | Critical | Phần lớn ổ của nhóm hỏng hay mất. Windows tự chuyển nhóm sang chỉ đọc khi mất đa số. |
+| `PoolUnhealthy` | Nhóm Warning | Warning | Có ổ hỏng hay mất trong số ổ giữ cấu hình của nhóm. |
+| `PoolMemberMissing` | Có ổ thành viên `IsMissing` | Critical | Ổ ảo Mirror hay Parity chỉ còn một phần bản sao; ổ ảo Simple thì mất dữ liệu. Detail liệt kê tên và serial của các ổ mất. |
+| `PoolMemberFailing` | Ổ thành viên có mức Nên xem lại hay Nguy hiểm theo §5, hoặc Windows báo ổ đó Unhealthy, Predictive Failure (Critical) hay Warning (Warning) | Mức cao hơn trong hai nguồn | Ổ ảo chỉ an toàn bằng ổ yếu nhất bên dưới. Detail là lời Windows báo, nếu có. |
+| `PoolMemberRetired` | Ổ thành viên có `Usage` Retired | Warning | Ổ đã bị cho nghỉ: không nhận dữ liệu mới, dữ liệu cũ được chuyển sang ổ khác khi sửa ổ ảo. Thường là ổ hỏng mà Windows hay người dùng đã cho nghỉ. |
+| `PoolFilling` | Nhóm có ổ ảo Thin, và phần đã cấp chiếm từ `AlertPercent` trở lên | Warning | Nhóm hết chỗ thì Windows đưa ổ ảo Thin offline để giữ an toàn dữ liệu đã có, cho tới khi thêm ổ vào nhóm. |
+| `PoolNoRepairRoom` | Không thiếu ổ nào, có ổ ảo có dự phòng, và có một ổ giữ dữ liệu mà phần đã cấp trên nó lớn hơn tổng chỗ trống của các ổ còn lại (tính cả hot spare) | Warning | Ổ đó hỏng thì Windows không có chỗ để dựng lại bản sao. Before là phần cần chép, After là chỗ trống có. |
+| `PoolTooFewDisks` | Không thiếu ổ nào, và số ổ còn lại sau khi mất một ổ (ổ giữ dữ liệu cộng hot spare, trừ 1) nhỏ hơn độ rộng dải của một ổ ảo có dự phòng | Info | Do cách dựng nhóm, không phải lỗi: hỏng một ổ thì phải lắp ổ thay mới dựng lại được. |
+
+Phát hiện riêng của ổ ảo, xét theo thứ tự, mỗi ổ ảo nhiều nhất một:
+
+| Mã | Điều kiện | Mức | Vì sao |
+|---|---|---|---|
+| `SpaceFailed` | Unhealthy; hoặc Detached với `DetachedReason` Majority Disks Unhealthy, Incomplete, Unknown hay None | Critical | Dữ liệu không truy cập được, hoặc đã mất vì quá nhiều ổ hỏng. |
+| `SpaceOffline` | Detached với `DetachedReason` By Policy, hoặc một lý do ngoài danh sách của Microsoft | Warning | Quản trị viên đã tắt ổ ảo, hoặc đặt nó chỉ gắn khi gọi. Dữ liệu chưa truy cập được nhưng không do hỏng ổ; gắn lại bằng `Connect-VirtualDisk`. |
+| `SpaceDegraded` | Degraded hoặc Incomplete; hoặc Warning mà không phải In Service | Critical | Đã mất một bản sao. Lúc này thêm một ổ hỏng nữa là có thể mất dữ liệu. |
+| `SpaceRepairing` | In Service | Warning | Windows đang dựng lại bản sao; tránh tắt máy hay rút ổ. |
+
+Ổ ảo Storage Spaces mà không đọc được nhóm của nó (WMI lỗi, hoặc nhóm không liệt kê ổ ảo đó) có `PoolUnread` (Info): ổ ảo được đánh giá như một ổ đơn, không biết các ổ bên dưới.
+
+**Độ rộng dải** (`StoragePoolAnalyzer.StripeWidth`): số ổ khác nhau mà mỗi dải dữ liệu của ổ ảo trải trên đó.
+- Mirror: số cột × số bản sao. Ví dụ Mirror 2 bản sao, 1 cột dùng 2 ổ cho mỗi dải; 2 cột thì 4 ổ.
+- Parity: số cột. Không đọc được số cột thì lấy mức tối thiểu của Microsoft: 3, hoặc 7 với dual parity.
+
+Phần mất của một dải chỉ dựng lại được trên ổ chưa giữ phần nào của dải đó, và nhóm phải còn trống ít nhất bằng phần cần dựng lại (§10.5). Ví dụ một nhóm có đúng 4 ổ cho ổ ảo Mirror 2 cột: mất một ổ thì 3 ổ còn lại không đủ để dựng lại, phải lắp ổ thay.
+
+**Cách tính chỗ trống để dựng lại là lạc quan.** `PoolNoRepairRoom` cộng chỗ trống của mọi ổ khác, kể cả ổ đang giữ bản sao kia của cùng dải. Phát hiện này chắc chắn đúng khi có; không có thì chưa chắc dựng lại được.
+
+### 10.4 Trình bày và chọn ổ
+
+- **Chọn ổ** (§8.2): chọn chữ ổ của ổ ảo (`dono-cli disks G`) thì các ổ thành viên của nhóm cũng được chọn (`StoragePool.WithMembers`). Các ổ thành viên được hỏi SMART và hiện trong kết quả, vì mức của ổ ảo phụ thuộc vào chúng. Chọn riêng một ổ thành viên thì chỉ ổ đó được kiểm tra, còn nhóm của nó vẫn hiện.
+- **Bảng của `dono-cli disks`**: cột Phân vùng của ổ thành viên ghi "(nhóm ổ)". Sau bảng, mỗi nhóm có một dòng, ví dụ `Nhóm ổ "Storage pool" (Storage Spaces): G: 26 TB (Mirror 2 bản sao, chịu được 1 ổ hỏng, Thin). Gồm ổ số 1, 2, 3, 4; đã cấp 19,5 TB / 52 TB (37 %).`, kèm lời nhắc đừng format các ổ thành viên.
+- **Màn hình Ổ đĩa của `DonO.exe`**: ổ thành viên ghi "(nhóm ổ)". Mỗi nhóm có một ghi chú cùng nội dung như dòng trên, mang màu theo mức của nhóm.
+- **Báo cáo HTML** (§8.1):
+  - ô số "Nhóm ổ Storage Spaces" ở phần tổng quan; các ô số ổ theo mức chỉ đếm ổ thật;
+  - mỗi nhóm một thẻ rộng hết hàng, gồm mức, kiểu bảo vệ, Thin hay Fixed, phần đã cấp, các phát hiện, và thẻ nhỏ cho từng ổ thành viên (mức theo cả DonO và Windows; ổ mất thì ghi Windows mất liên lạc với ổ);
+  - chi tiết của ổ ảo có mục "Nhóm ổ Storage Spaces", mở sẵn. Bảng các ổ ảo có tên, chữ ổ, kiểu bảo vệ, số cột, Thin hay Fixed, dung lượng, phần chiếm trong nhóm. Bảng các ổ trong nhóm có số ổ, model, serial, vai trò, dung lượng, phần đã dùng, mức theo Dọn Ổ. Cả hai có lời Windows báo, kể cả lý do chỉ đọc hay Detached;
+  - chi tiết của ổ thành viên có lời nhắc rằng ổ này thuộc nhóm ổ, đừng format, chia phân vùng hay xoá, và cùng mục "Nhóm ổ Storage Spaces" nhưng gập sẵn;
+  - ổ không có chữ ổ mà thuộc nhóm được gọi "trong nhóm ổ" thay vì "không có chữ ổ";
+  - phần giải thích thuật ngữ có các mục nhóm ổ, kiểu bảo vệ, Thin và Fixed, dựng lại bản sao.
+- **Tìm trùng**: chữ ổ trên ổ ảo nhận mức của ổ ảo, nên `dupes` không đọc ổ ảo của một nhóm đang nguy hiểm và không chọn bản nên giữ trên đó ([DUPES.md §4.2–§4.3](../dupscan/DUPES.md)).
+
+### 10.5 Nguồn
+
+- Microsoft, các lớp WMI: [MSFT_StoragePool](https://learn.microsoft.com/en-us/windows-hardware/drivers/storage/msft-storagepool), [MSFT_VirtualDisk](https://learn.microsoft.com/en-us/windows-hardware/drivers/storage/msft-virtualdisk), [MSFT_PhysicalDisk](https://learn.microsoft.com/en-us/windows-hardware/drivers/storage/msft-physicaldisk): mã trạng thái, lý do chỉ đọc, lý do Detached, `Usage`.
+- Microsoft, [Troubleshoot Storage Spaces and Storage Spaces Direct health and operational states](https://learn.microsoft.com/windows-server/storage/storage-spaces/storage-spaces-states): nghĩa của từng trạng thái nhóm, ổ ảo, ổ thật, và việc nên làm (ví dụ Storage Spaces không phải Direct thì chạy `Repair-VirtualDisk` sau khi cắm lại hay thay ổ).
+- Microsoft TechNet Wiki (lưu trữ), [Storage Spaces Frequently Asked Questions](https://learn.microsoft.com/en-us/archive/technet-wiki/11382.storage-spaces-frequently-asked-questions-faq): số ổ tối thiểu theo kiểu bảo vệ; số ổ của một ổ ảo bằng số cột × số bản sao; dựng lại cần chỗ trống ít nhất bằng phần cần dựng, trên ổ chưa giữ phần nào của dải đó; ngưỡng cảnh báo Thin mặc định 70 %; nhóm hết chỗ thì Windows đưa ổ ảo Thin offline.
+- Microsoft, [Replace Failed Disks and Repair JBODs for Storage Spaces](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-R2-and-2012/dn782852(v=ws.11)): ổ Retired không nhận dữ liệu mới và được chuyển dữ liệu đi khi sửa ổ ảo; nên để trống trong nhóm đủ để sửa.
+- Microsoft, [Set-StoragePool](https://learn.microsoft.com/en-us/powershell/module/storage/set-storagepool): tham số `ThinProvisioningAlertThresholds`.
+
+Hai tài liệu FAQ và JBOD viết cho Windows 8.1 và Windows Server 2012, 2012 R2; chưa có tài liệu mới hơn của Microsoft nói lại cách tính số ổ và chỗ trống để dựng lại. Các mã trạng thái thì có trong tài liệu WMI hiện hành.
 
 ## 11. Giới hạn và việc còn lại
 
@@ -442,7 +605,9 @@ Cấu hình: Windows 10 hoặc 11, khoảng xét 30 ngày. Càng có nhiều lo�
 - **Lỗi chỉ có chữ ổ, xảy ra trước khi ổ hiện tại xuất hiện,** không được gán cho ổ nào (§6). Có thể gán được nếu dựng lại lịch sử "chữ ổ ↔ serial" từ Ntfs 140.
 - **Serial của NVMe** trong CrystalDiskInfo khác với serial Windows trả về, nên ổ NVMe không dùng được lịch sử CrystalDiskInfo. Lịch sử của chính DonO vẫn dùng được.
 - **Khoảng xét bị giới hạn bởi System log** (thường vài tuần với kích thước mặc định). Muốn xét xa hơn phải tăng kích thước log, hoặc chạy lệnh định kỳ để lịch sử của DonO giữ số liệu.
-- **Storage Spaces chưa được trình bày theo nhóm.** Volume của pool hiện như một ổ ảo riêng; báo cáo chưa ghép nó với các ổ thật bên dưới, chưa cho biết kiểu dự phòng (mirror, parity), số cột, dung lượng còn lại sau khi mất một ổ. Các số này đọc được không cần admin qua WMI `root\Microsoft\Windows\Storage` (`MSFT_StoragePool`, `MSFT_VirtualDisk`, `MSFT_PhysicalDisk`).
+- **Storage Spaces: mọi ổ ảo của nhóm được coi là dùng mọi ổ của nhóm** (§10.2). Windows có thể đặt một ổ ảo trên một phần các ổ (liên kết `MSFT_VirtualDiskToPhysicalDisk`); DonO chưa đọc liên kết này, nên một ổ thành viên nguy hiểm làm mọi ổ ảo của nhóm thành nguy hiểm.
+- **Storage Spaces: ổ ảo chia tầng** (SSD và HDD, `MSFT_StorageTier`) có số cột và số bản sao theo từng tầng. DonO chỉ đọc số của ổ ảo, nên kiểm tra số ổ (`PoolTooFewDisks`) có thể không đúng với ổ ảo như vậy. Chỗ trống để dựng lại cũng chỉ tính chung, không theo tầng.
+- **Storage Spaces: chỗ trống để dựng lại tính lạc quan** (§10.3), và chưa xét Storage Spaces Direct hay nhóm trong cluster.
 - **Bộ dữ liệu SMART chưa đủ.** Nhiều mục mới ở mức "nghĩa chung" hoặc "cần chú ý" vì hãng không công bố (Synology, Hikvision, TEAM, KIOXIA). Xem [SMART-ATTRIBUTES.md §7](SMART-ATTRIBUTES.md#7-việc-còn-lại).
 - **Đã có báo cáo HTML riêng** (§8.1) và đã gắn vào `dono-cli dupes`: lệnh tìm trùng chạy kiểm tra ổ trước, chọn bản nên giữ trên ổ ổn định, không đọc ổ nguy hiểm, và dẫn tới báo cáo này ([DUPES.md](../dupscan/DUPES.md)). Đã có trong GUI (màn hình Ổ đĩa và bước kiểm tra ổ của màn hình Dữ liệu trùng, [GUI.md](../GUI.md)); chưa theo dõi định kỳ.
 - **Báo cáo HTML chưa có bản tiếng Anh.** Tên phát hiện, phần giải thích và nhãn trong trang đều là tiếng Việt; bộ dữ liệu SMART cũng chỉ có tiếng Việt.

@@ -131,7 +131,9 @@ public static class DiskCheck
     public static DriveHealth ToDriveHealth(DiskHealth health)
     {
         var disk = health.Disk;
-        var name = string.IsNullOrWhiteSpace(disk.Model)
+        var name = disk.Bus == StorageBus.Spaces
+            ? $"Ổ số {disk.Number.ToString(CultureInfo.InvariantCulture)} · nhóm ổ Storage Spaces"
+            : string.IsNullOrWhiteSpace(disk.Model)
             ? $"Ổ số {disk.Number.ToString(CultureInfo.InvariantCulture)}"
             : $"Ổ số {disk.Number.ToString(CultureInfo.InvariantCulture)} · {disk.Model}";
         var findings = health.Findings

@@ -190,6 +190,7 @@ internal sealed class DisksCommand : Command<DisksSettings>
         }
 
         var borrowed = false;
+        var members = report.Pools.SelectMany(p => p.Pool.MemberNumbers).ToHashSet();
         foreach (var health in report.Disks.OrderBy(h => h.Disk.Number))
         {
             var disk = health.Disk;
@@ -198,7 +199,7 @@ internal sealed class DisksCommand : Command<DisksSettings>
             borrowed |= mark.Length > 0;
             table.AddRow(
                 disk.Number.ToString(CultureInfo.InvariantCulture),
-                Markup.Escape(string.Join(" ", disk.Volumes.Select(v => v.Letter))),
+                members.Contains(disk.Number) ? "[dim](nhóm ổ)[/]" : Markup.Escape(string.Join(" ", disk.Volumes.Select(v => v.Letter))),
                 Markup.Escape(disk.Model),
                 Markup.Escape(disk.Serial.Length > 20 ? $"{disk.Serial[..8]}…{disk.Serial[^8..]}" : disk.Serial),
                 Markup.Escape(DiskText.Kind(disk)),
@@ -213,6 +214,15 @@ internal sealed class DisksCommand : Command<DisksSettings>
         if (borrowed)
         {
             AnsiConsole.MarkupLine("[dim]* số liệu từ lịch sử CrystalDiskInfo, lần đọc gần nhất của nó.[/]");
+        }
+
+        // A pool's disks have no drive letter but hold the data of its virtual disks: say which, and how it is protected.
+        string LettersOf(int number) => string.Join(" ", report.Disks.FirstOrDefault(h => h.Disk.Number == number)?.Disk.Volumes.Select(v => v.Letter) ?? []);
+        foreach (var pool in report.Pools)
+        {
+            var level = report.Disks.Where(h => pool.Pool.SpaceNumbers.Contains(h.Disk.Number)).Select(h => h.Level).Append(pool.Level).Max();
+            AnsiConsole.MarkupLine($"{LevelText(level)} {Markup.Escape(DiskText.Pool(pool, LettersOf))}");
+            AnsiConsole.MarkupLine("[dim]  Các ổ của nhóm không có chữ ổ nhưng đang chứa dữ liệu của ổ ảo: đừng format, chia phân vùng hay xoá chúng.[/]");
         }
 
         foreach (var health in report.Disks.Where(h => h.Findings.Count > 0).OrderByDescending(h => h.Level).ThenBy(h => h.Disk.Number))

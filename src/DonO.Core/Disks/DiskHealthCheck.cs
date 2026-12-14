@@ -35,8 +35,12 @@ public static class DiskHealthCheck
         // Only the chosen disks are asked for SMART. The others stay in the analysis with their identity, so that their errors
         // in the logs are not taken for those of an unknown disk, then are left out of the report.
         var selection = options.Disks ?? DiskSelection.None;
-        var all = DiskInventory.Read(elevated, selection, options.Devices);
-        var disks = selection.IsEmpty ? all : [.. all.Where(selection.Includes)];
+        var pools = StoragePool.Read();
+        var all = DiskInventory.Read(elevated, selection, options.Devices, pools);
+
+        // A chosen virtual disk of Storage Spaces brings the disks of its pool: its health is theirs.
+        var shown = StoragePool.WithMembers(selection, pools, n => all.FirstOrDefault(d => d.Number == n)?.Volumes.Select(v => v.Letter) ?? []);
+        var disks = selection.IsEmpty ? all : [.. all.Where(shown.Includes)];
         cancellationToken.ThrowIfCancellationRequested();
         var log = DiskEventLog.Read(since);
         cancellationToken.ThrowIfCancellationRequested();
@@ -47,7 +51,7 @@ public static class DiskHealthCheck
         var imported = CrystalDiskInfoHistory.Load(
             options.CrystalDiskInfoFolders ?? [.. CrystalDiskInfoHistory.DefaultFolders()], disks.Select(d => d.Serial));
 
-        var report = DiskHealthAnalyzer.Analyze(now, since, all, log, [.. own, .. imported], elevated);
+        var report = DiskHealthAnalyzer.Analyze(now, since, all, log, [.. own, .. imported], elevated, pools);
         FileProblem? writeProblem = null;
         cancellationToken.ThrowIfCancellationRequested();
         if (options.Save)
@@ -59,7 +63,9 @@ public static class DiskHealthCheck
 
         return report with
         {
-            Disks = selection.IsEmpty ? report.Disks : [.. report.Disks.Where(h => selection.Includes(h.Disk))],
+            Disks = selection.IsEmpty ? report.Disks : [.. report.Disks.Where(h => shown.Includes(h.Disk))],
+            Pools = selection.IsEmpty ? report.Pools
+                : [.. report.Pools.Where(p => p.Pool.SpaceNumbers.Concat(p.Pool.MemberNumbers).Any(n => disks.Any(d => d.Number == n)))],
             Selection = selection,
             NotFound = selection.Missing(all),
             HistoryPath = store.Path,

@@ -91,11 +91,50 @@ public enum FindingCode
 
     /// <summary>Machine: no earlier reading kept, so counters cannot be compared yet.</summary>
     NoHistory,
+
+    /// <summary>Pool: Windows reports the pool itself unhealthy (Critical) or failing I/O on some disk (Warning). Detail = pool name.</summary>
+    PoolUnhealthy,
+
+    /// <summary>Pool: Windows has lost disks of the pool. Count, Detail = their names and serials.</summary>
+    PoolMemberMissing,
+
+    /// <summary>Pool: a disk of the pool is Critical or Warning, by DonO's check or by Windows. Disk; Detail = what Windows reports, if anything.</summary>
+    PoolMemberFailing,
+
+    /// <summary>Pool: a disk of the pool is retired, waiting to be replaced. Disk.</summary>
+    PoolMemberRetired,
+
+    /// <summary>Pool: thin virtual disks, and the pool used up to its alert threshold. After = % used, Expected = threshold.</summary>
+    PoolFilling,
+
+    /// <summary>Pool: the other disks have no room for what the fullest disk holds, to repair after it fails. Disk, Before = bytes, After = room.</summary>
+    PoolNoRepairRoom,
+
+    /// <summary>Pool: once a disk fails, fewer disks are left than a stripe of a virtual disk needs. Count = left, Expected = needed, Detail = virtual disk.</summary>
+    PoolTooFewDisks,
+
+    /// <summary>Virtual disk: detached, or no longer has data integrity. Detail = its name.</summary>
+    SpaceFailed,
+
+    /// <summary>Virtual disk: detached by an administrator or a setting, not by a failure. Detail = its name.</summary>
+    SpaceOffline,
+
+    /// <summary>Virtual disk: has lost redundancy (a copy is missing). Detail = its name.</summary>
+    SpaceDegraded,
+
+    /// <summary>Virtual disk: Windows is repairing it. Detail = its name.</summary>
+    SpaceRepairing,
+
+    /// <summary>Virtual disk of Storage Spaces whose pool Windows did not report: its state is not known.</summary>
+    PoolUnread,
 }
 
 public sealed record DiskFinding(FindingCode Code, Severity Severity)
 {
     public string? Detail { get; init; }
+
+    /// <summary>Another disk the finding is about: a disk of the pool, for a finding of its virtual disk.</summary>
+    public int? Disk { get; init; }
     public long? Count { get; init; }
     public long? Before { get; init; }
     public long? After { get; init; }
@@ -131,6 +170,9 @@ public sealed record DiskHealthReport(
 
     /// <summary>Disk controller resets in the period, per day.</summary>
     public IReadOnlyList<DailyEventCount> MachineDailyEvents { get; init; } = [];
+
+    /// <summary>The Storage Spaces pools, with the findings about them. Their virtual disks carry the same findings.</summary>
+    public IReadOnlyList<PoolHealthReport> Pools { get; init; } = [];
 
     /// <summary>The disks the user chose; <see cref="DiskSelection.None"/> when the report covers every disk.</summary>
     /// <remarks>The machine findings and events still cover the whole machine.</remarks>
@@ -216,13 +258,15 @@ public static class DiskHealthAnalyzer
     /// <summary>Bursts kept for one interval of the power-cycle counter; the rest are only counted.</summary>
     public const int MaxBursts = 12;
 
+    /// <param name="pools">The Storage Spaces pools; empty when there is none, null when Windows could not be asked.</param>
     public static DiskHealthReport Analyze(
         DateTimeOffset now,
         DateTimeOffset since,
         IReadOnlyList<DiskReading> disks,
         DiskLog log,
         IReadOnlyList<DiskSnapshot> history,
-        bool elevated)
+        bool elevated,
+        IReadOnlyList<StoragePool>? pools = null)
     {
         var resolver = new DiskResolver(disks, log);
         var recent = log.Storage.Where(e => e.Time >= since && e.Kind != StorageEventKind.ControllerReset).ToList();
@@ -256,9 +300,7 @@ public static class DiskHealthAnalyzer
             findings.AddRange(Temperature(disk));
             findings.AddRange(Sources(disk, past));
 
-            var level = findings.Any(f => f.Severity == Severity.Critical) ? HealthLevel.Critical
-                : findings.Any(f => f.Severity == Severity.Warning) ? HealthLevel.Warning
-                : HealthLevel.Good;
+            var level = LevelOf(findings);
             var disconnections = findings.FirstOrDefault(f => f.Code == FindingCode.Disconnected)?.Times ?? [];
             var timeline = events.Where(e => e.Kind != StorageEventKind.SurpriseRemoval).Select(e => (e.Time, e.Kind))
                 .Concat(disconnections.Select(t => (t, StorageEventKind.SurpriseRemoval))).ToList();
@@ -270,12 +312,61 @@ public static class DiskHealthAnalyzer
             });
         }
 
+        var poolReports = Pools(results, pools);
         return new DiskHealthReport(now, since, log.SystemLogStart, elevated, results,
             [.. MachineFindings(log, since, recent, resolver, history)])
         {
+            Pools = poolReports,
             PowerEvents = [.. log.Power.Where(p => p.Time >= since).OrderBy(p => p.Time)],
             MachineDailyEvents = Daily(log.Storage.Where(e => e.Time >= since && e.Kind == StorageEventKind.ControllerReset).Select(e => (e.Time, e.Kind))),
         };
+    }
+
+    private static HealthLevel LevelOf(IEnumerable<DiskFinding> findings)
+    {
+        var list = findings as IReadOnlyCollection<DiskFinding> ?? [.. findings];
+        return list.Any(f => f.Severity == Severity.Critical) ? HealthLevel.Critical
+            : list.Any(f => f.Severity == Severity.Warning) ? HealthLevel.Warning
+            : HealthLevel.Good;
+    }
+
+    /// <summary>
+    /// Judges each pool from Windows' report and from its disks' results, then gives each virtual disk the findings of its
+    /// pool and its own, so that its level, and the drive letters on it, say how safe its data is (docs/disks/DISK-HEALTH.md §10).
+    /// </summary>
+    private static List<PoolHealthReport> Pools(List<DiskHealth> results, IReadOnlyList<StoragePool>? pools)
+    {
+        var reports = new List<PoolHealthReport>();
+        var judged = new HashSet<int>();
+        foreach (var pool in pools ?? [])
+        {
+            var (common, spaces) = StoragePoolAnalyzer.Analyze(pool, results);
+            List<DiskFinding> all = [.. common, .. spaces.Values.SelectMany(f => f)];
+            reports.Add(new PoolHealthReport(pool, LevelOf(all), [.. all.OrderByDescending(f => f.Severity)]));
+            foreach (var (space, own) in spaces)
+            {
+                foreach (var number in space.DiskNumbers)
+                {
+                    var index = results.FindIndex(h => h.Disk.Number == number);
+                    if (index >= 0)
+                    {
+                        List<DiskFinding> findings = [.. results[index].Findings, .. common, .. own];
+                        results[index] = results[index] with { Level = LevelOf(findings), Findings = [.. findings.OrderByDescending(f => f.Severity)] };
+                        judged.Add(number);
+                    }
+                }
+            }
+        }
+
+        for (var i = 0; i < results.Count; i++)
+        {
+            if (results[i].Disk.Bus == Native.StorageBus.Spaces && !judged.Contains(results[i].Disk.Number))
+            {
+                results[i] = results[i] with { Findings = [.. results[i].Findings, new DiskFinding(FindingCode.PoolUnread, Severity.Info)] };
+            }
+        }
+
+        return reports;
     }
 
     /// <summary>Temperatures from which a disk of this kind gets a warning, then a critical finding.</summary>

@@ -97,6 +97,37 @@ public static class DiskHtmlReport
                 h.DailyEvents,
             };
         }),
+        Pools = report.Pools.Select(p => new
+        {
+            p.Pool.Name,
+            p.Pool.Health,
+            p.Pool.Status,
+            p.Pool.IsReadOnly,
+            p.Pool.ReadOnlyReason,
+            p.Pool.SizeBytes,
+            p.Pool.AllocatedBytes,
+            p.Pool.AlertPercent,
+            p.Level,
+            Findings = p.Findings.Select(Finding),
+            p.Pool.Members,
+            Spaces = p.Pool.Spaces.Select(s => new
+            {
+                s.Name,
+                s.DiskNumbers,
+                s.Resiliency,
+                s.Copies,
+                s.Redundancy,
+                s.Columns,
+                s.IsThin,
+                s.Health,
+                s.Status,
+                s.DetachedReason,
+                s.SizeBytes,
+                s.FootprintBytes,
+                s.AllocatedBytes,
+                Protection = DiskText.Protection(s),
+            }),
+        }),
         Machine = new
         {
             Findings = report.MachineFindings.Select(Finding),
@@ -157,6 +188,7 @@ public static class DiskHtmlReport
         Term = DiskText.Term(f),
         Text = DiskText.Describe(f),
         f.Detail,
+        f.Disk,
         f.Count,
         f.Before,
         f.After,

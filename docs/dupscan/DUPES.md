@@ -95,7 +95,7 @@ Ngoại lệ: `FailingDiskException` (định đọc ổ nguy hiểm), `DiskFail
 | Mọi bản nằm trên ổ nên xem lại | Nên có một bản ở ổ ổn định trước khi xoá bản nào. |
 | Bên nên giữ (vì chứa đủ bên kia) nằm trên ổ nguy hiểm / nên xem lại | Chép nó sang ổ ổn định trước, rồi mới xoá bản kia. |
 
-Tình trạng gắn với volume chứa thư mục (`VolumeRecord.Root`), không với chữ cái đầu đường dẫn.
+Tình trạng gắn với volume chứa thư mục (`VolumeRecord.Root`), không với chữ cái đầu đường dẫn. Volume trên ổ ảo Storage Spaces mang mức của ổ ảo, tức là đã tính cả nhóm và các ổ thật bên dưới (DISK-HEALTH.md §10.2): một ổ trong nhóm nguy hiểm thì volume đó cũng nguy hiểm. Chọn thư mục trên ổ ảo thì các ổ trong nhóm cũng được hỏi SMART.
 
 ### 4.3 Không đọc ổ đang hỏng
 
@@ -178,5 +178,4 @@ Cấu hình: Windows 10 hoặc 11, một thư mục mẫu có file trùng, thư 
 - **GUI chưa nhớ lựa chọn** giữa các lần mở và chưa có bản tiếng Anh ([GUI.md](../GUI.md) §9).
 - **Không có lệnh xoá.** Đây là chủ ý ở giai đoạn này (REQUIREMENTS D-07). Nếu sau này có, phải đi qua khu cách ly và journal như mọi thao tác dọn khác (DESIGN Phần B), và vẫn từ chối xoá bản duy nhất còn lại trên ổ ổn định.
 - **Báo cáo chỉ có tiếng Việt.**
-- **Storage Spaces:** volume của pool được đánh giá theo ổ ảo của nó; tình trạng các ổ thật trong pool chưa được gộp vào (DISK-HEALTH.md §11).
 - **Lệnh `compare` chưa bỏ qua file build** (BUILD-FOLDERS.md §8).

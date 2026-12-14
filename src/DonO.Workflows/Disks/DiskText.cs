@@ -45,6 +45,7 @@ public static class DiskText
             DiskKind.HardDisk => "HDD",
             DiskKind.Ssd => "SSD",
             DiskKind.Nvme => "NVMe",
+            DiskKind.Virtual when disk.Bus == StorageBus.Spaces => "Ổ ảo Storage Spaces",
             DiskKind.Virtual => "Ổ ảo",
             _ => "?",
         };
@@ -119,6 +120,47 @@ public static class DiskText
         FindingCode.ShortLog => $"Nhật ký của Windows chỉ còn từ {When(f.Since)}: lỗi trước đó không còn để xét.",
         FindingCode.NoHistory =>
             "Đây là lần đọc đầu tiên. Bộ đếm bật/tắt và sector hỏng cần ít nhất hai lần đọc mới so được: chạy lại sau vài ngày.",
+        FindingCode.PoolUnhealthy => f.Severity == Severity.Critical
+            ? $"Windows báo nhóm ổ \"{f.Detail}\" không còn toàn vẹn dữ liệu: phần lớn ổ trong nhóm đã hỏng hoặc mất. Đừng format hay tạo lại nhóm; " +
+              "cắm lại các ổ của nhóm, rồi sao lưu những gì còn đọc được."
+            : $"Windows báo nhóm ổ \"{f.Detail}\" có ổ đang lỗi khi đọc/ghi. Xem tình trạng từng ổ trong nhóm.",
+        FindingCode.PoolMemberMissing =>
+            $"Windows mất liên lạc với {f.Count} ổ của nhóm: {f.Detail}. Dữ liệu chỉ còn trên các ổ còn lại; nếu thêm một ổ nữa hỏng thì có thể mất dữ liệu. " +
+            "Kiểm tra dây nguồn và cáp rồi cắm lại ổ; nếu ổ không về được thì thay ổ mới, rồi sửa ổ ảo (Repair-VirtualDisk) để Windows dựng lại bản sao.",
+        FindingCode.PoolMemberFailing =>
+            $"Ổ số {f.Disk} trong nhóm đang ở mức {(f.Severity == Severity.Critical ? "Nguy hiểm" : "Nên xem lại")}" +
+            (f.Detail is null ? " theo kiểm tra của Dọn Ổ" : $" (Windows báo: {f.Detail})") +
+            ". Dữ liệu của ổ ảo nằm một phần trên ổ này" +
+            (f.Severity == Severity.Critical
+                ? ": sao lưu dữ liệu quan trọng của ổ ảo và chuẩn bị thay ổ."
+                : $": theo dõi thêm, xem chi tiết ổ số {f.Disk}."),
+        FindingCode.PoolMemberRetired =>
+            $"Ổ số {f.Disk} của nhóm đang ở trạng thái Retired (chờ thay): Windows không ghi dữ liệu mới lên ổ này và sẽ chuyển dữ liệu của nó sang ổ khác khi sửa ổ ảo. " +
+            "Thay ổ rồi gỡ nó khỏi nhóm.",
+        FindingCode.PoolFilling =>
+            $"Nhóm ổ đã dùng {f.After} % dung lượng, chạm ngưỡng cảnh báo {f.Expected} % của Windows. Ổ ảo kiểu Thin lấy thêm chỗ của nhóm khi ghi dữ liệu; " +
+            "khi nhóm hết chỗ, Windows đưa ổ ảo offline để giữ an toàn dữ liệu đã có, cho tới khi thêm ổ vào nhóm.",
+        FindingCode.PoolNoRepairRoom =>
+            $"Nếu ổ số {f.Disk} hỏng, các ổ còn lại chỉ có {Size(f.After ?? 0)} trống, không đủ cho {Size(f.Before ?? 0)} dữ liệu ổ đó đang giữ: " +
+            "Windows không tự dựng lại được bản sao cho tới khi lắp thêm ổ. Nên để trống trong nhóm ít nhất bằng dung lượng một ổ, hoặc thêm ổ.",
+        FindingCode.PoolTooFewDisks =>
+            $"Ổ ảo \"{f.Detail}\" trải mỗi dải dữ liệu trên {f.Expected} ổ khác nhau, mà nhóm chỉ còn {f.Count} ổ nếu một ổ hỏng: " +
+            "khi đó Windows không tự dựng lại được bản sao, dù còn chỗ trống, cho tới khi lắp ổ thay. Dữ liệu vẫn đọc được, nhưng thiếu bản sao suốt thời gian đó; " +
+            "nên có sẵn ổ thay, hoặc thêm một ổ vào nhóm.",
+        FindingCode.SpaceFailed =>
+            $"Ổ ảo \"{f.Detail}\" không truy cập được hoặc không còn toàn vẹn dữ liệu (Windows báo Unhealthy, hoặc Detached vì thiếu ổ). " +
+            "Đừng format hay khởi tạo lại ổ; cắm lại các ổ của nhóm rồi kiểm tra lại.",
+        FindingCode.SpaceDegraded =>
+            $"Ổ ảo \"{f.Detail}\" đang thiếu bản sao (Windows báo Degraded hoặc Incomplete): một ổ của nhóm đã hỏng hoặc mất. " +
+            "Lúc này nếu thêm một ổ nữa hỏng thì có thể mất dữ liệu. Sao lưu dữ liệu quan trọng, cắm lại hoặc thay ổ hỏng, rồi sửa ổ ảo (Repair-VirtualDisk).",
+        FindingCode.SpaceOffline =>
+            $"Ổ ảo \"{f.Detail}\" đang tách khỏi Windows (Detached) do cài đặt: quản trị viên đã tắt nó, đặt nó chỉ gắn khi gọi, hoặc lần gắn quá lâu. " +
+            "Dữ liệu chưa truy cập được nhưng không phải do hỏng ổ; gắn lại bằng Connect-VirtualDisk.",
+        FindingCode.SpaceRepairing =>
+            $"Windows đang sửa ổ ảo \"{f.Detail}\" (dựng lại bản sao). Để máy chạy cho tới khi xong; tránh tắt máy và tránh rút ổ của nhóm.",
+        FindingCode.PoolUnread =>
+            "Đây là ổ ảo của Storage Spaces nhưng Windows không trả lời thông tin nhóm ổ, nên chưa biết các ổ bên dưới và số bản sao. " +
+            "Chạy Get-StoragePool và Get-PhysicalDisk trong PowerShell để xem tình trạng nhóm.",
         _ => f.Code.ToString(),
     };
 
@@ -167,6 +209,18 @@ public static class DiskText
         FindingCode.UnknownDiskErrors => "Lỗi trên ổ không còn trong máy",
         FindingCode.ShortLog => "Nhật ký Windows không đủ dài",
         FindingCode.NoHistory => "Chưa có lần đọc trước",
+        FindingCode.PoolUnhealthy => f.Severity == Severity.Critical ? "Nhóm ổ không còn toàn vẹn" : "Nhóm ổ báo lỗi",
+        FindingCode.PoolMemberMissing => "Mất ổ trong nhóm",
+        FindingCode.PoolMemberFailing => f.Severity == Severity.Critical ? "Ổ trong nhóm nguy hiểm" : "Ổ trong nhóm nên xem lại",
+        FindingCode.PoolMemberRetired => "Ổ trong nhóm chờ thay",
+        FindingCode.PoolFilling => "Nhóm ổ sắp hết chỗ",
+        FindingCode.PoolNoRepairRoom => "Không đủ chỗ để dựng lại",
+        FindingCode.PoolTooFewDisks => "Cần ổ thay để dựng lại",
+        FindingCode.SpaceFailed => "Ổ ảo hỏng",
+        FindingCode.SpaceDegraded => "Ổ ảo thiếu bản sao",
+        FindingCode.SpaceOffline => "Ổ ảo đang tách",
+        FindingCode.SpaceRepairing => "Ổ ảo đang dựng lại",
+        FindingCode.PoolUnread => "Không đọc được nhóm ổ",
         _ => f.Code.ToString(),
     };
 
@@ -239,7 +293,65 @@ public static class DiskText
         new(FindingCode.NoHistory, "Chưa có lần đọc trước", "history",
             "Chưa có lịch sử nào của DonO hay CrystalDiskInfo để so bộ đếm.",
             [Severity.Info]),
+        new(FindingCode.SpaceFailed, "Ổ ảo hỏng", "storage-spaces",
+            "Windows báo ổ ảo của Storage Spaces là Unhealthy (không còn toàn vẹn dữ liệu), hoặc Detached vì phần lớn ổ hỏng, vì không đủ ổ để đọc, hay không rõ lý do.",
+            [Severity.Critical]),
+        new(FindingCode.SpaceOffline, "Ổ ảo đang tách", "storage-spaces",
+            "Windows báo ổ ảo Detached do cài đặt (By Policy: quản trị viên tắt, hoặc đặt chỉ gắn khi gọi) hay vì gắn quá lâu.",
+            [Severity.Warning]),
+        new(FindingCode.SpaceDegraded, "Ổ ảo thiếu bản sao", "pool-repair",
+            "Windows báo ổ ảo Degraded hoặc Incomplete, hoặc Warning mà không phải vì đang sửa: đã mất một bản sao.",
+            [Severity.Critical]),
+        new(FindingCode.SpaceRepairing, "Ổ ảo đang dựng lại", "pool-repair", "Windows báo ổ ảo In Service: đang dựng lại bản sao.", [Severity.Warning]),
+        new(FindingCode.PoolUnhealthy, "Nhóm ổ báo lỗi", "storage-spaces",
+            "Windows báo nhóm ổ Unhealthy, hoặc chỉ đọc vì phần lớn ổ hỏng hay mất (nguy hiểm); hoặc Warning: có ổ hỏng, mất, hay đang lỗi khi đọc/ghi (nên xem lại).",
+            [Severity.Warning, Severity.Critical]),
+        new(FindingCode.PoolMemberMissing, "Mất ổ trong nhóm", "storage-spaces",
+            "Windows mất liên lạc với một ổ của nhóm (Lost Communication, No Contact), hoặc ổ không còn số ổ.",
+            [Severity.Critical]),
+        new(FindingCode.PoolMemberFailing, "Ổ trong nhóm nguy hiểm", "storage-spaces",
+            "Một ổ của nhóm ở mức Nguy hiểm hoặc Nên xem lại theo kiểm tra của DonO, hoặc Windows báo ổ đó Unhealthy, Predictive Failure (nguy hiểm), Warning (nên xem lại). " +
+            "Ổ ảo lấy mức của ổ tệ nhất trong nhóm.",
+            [Severity.Warning, Severity.Critical]),
+        new(FindingCode.PoolMemberRetired, "Ổ trong nhóm chờ thay", "storage-spaces", "Ổ của nhóm có Usage là Retired.", [Severity.Warning]),
+        new(FindingCode.PoolFilling, "Nhóm ổ sắp hết chỗ", "thin",
+            "Nhóm có ổ ảo kiểu Thin và đã dùng từ ngưỡng cảnh báo của nhóm (ThinProvisioningAlertThresholds, mặc định 70 %) trở lên.",
+            [Severity.Warning]),
+        new(FindingCode.PoolNoRepairRoom, "Không đủ chỗ để dựng lại", "pool-repair",
+            "Ổ ảo có bản sao, nhưng nếu ổ giữ nhiều dữ liệu nhất hỏng thì chỗ trống trên các ổ còn lại của nhóm (kể cả ổ dự phòng) không đủ chứa phần dữ liệu đó.",
+            [Severity.Warning]),
+        new(FindingCode.PoolTooFewDisks, "Cần ổ thay để dựng lại", "pool-repair",
+            "Ổ ảo có bản sao, nhưng nếu một ổ hỏng thì số ổ còn lại ít hơn số ổ một dải dữ liệu cần (Mirror: số cột × số bản sao; Parity: số cột). " +
+            "Đây là cách nhóm được tạo, không phải lỗi.",
+            [Severity.Info]),
+        new(FindingCode.PoolUnread, "Không đọc được nhóm ổ", "storage-spaces",
+            "Ổ ảo của Storage Spaces mà Windows không trả lời thông tin nhóm ổ.",
+            [Severity.Info]),
     ];
+
+    /// <summary>"Mirror 2 bản sao, chịu được 1 ổ hỏng": how a virtual disk keeps its data.</summary>
+    public static string Protection(PoolSpace space) => space.Resiliency switch
+    {
+        "Simple" => "Simple, không có bản sao: một ổ hỏng là mất dữ liệu của cả ổ ảo",
+        "Mirror" => $"Mirror {space.Copies} bản sao, chịu được {space.Redundancy} ổ hỏng",
+        var other => $"{other}, chịu được {space.Redundancy} ổ hỏng",
+    };
+
+    /// <summary>
+    /// One line per pool for the console: its virtual disks with their drive letters and protection, its disks, how full it is.
+    /// </summary>
+    public static string Pool(PoolHealthReport report, Func<int, string> lettersOf)
+    {
+        var pool = report.Pool;
+        var spaces = string.Join("; ", pool.Spaces.Select(s =>
+        {
+            var where = string.Join(" ", s.DiskNumbers.Select(lettersOf).Where(l => l.Length > 0));
+            return $"{(where.Length > 0 ? where : $"\"{s.Name}\"")} {Size(s.SizeBytes)} ({Protection(s)}, {(s.IsThin ? "Thin" : "Fixed")})";
+        }));
+        var members = string.Join(", ", pool.Members.Select(m => m.Number is { } n ? n.ToString(CultureInfo.InvariantCulture) : "?"));
+        var used = pool.SizeBytes > 0 ? (pool.AllocatedBytes * 100 / pool.SizeBytes).ToString(CultureInfo.InvariantCulture) : "?";
+        return $"Nhóm ổ \"{pool.Name}\" (Storage Spaces): {spaces}. Gồm ổ số {members}; đã cấp {Size(pool.AllocatedBytes)} / {Size(pool.SizeBytes)} ({used} %).";
+    }
 
     /// <summary>The entry of the HTML report's glossary that explains the finding.</summary>
     /// <summary>Why DonO does not read an attribute as power loss, although the dataset names it so.</summary>
@@ -293,6 +405,10 @@ public static class DiskText
         FindingCode.UnexpectedShutdowns => "unexpected-shutdowns",
         FindingCode.UnknownDiskErrors => "unknown-disk",
         FindingCode.ShortLog => "system-log",
+        FindingCode.PoolFilling => "thin",
+        FindingCode.PoolNoRepairRoom or FindingCode.PoolTooFewDisks or FindingCode.SpaceDegraded or FindingCode.SpaceRepairing => "pool-repair",
+        FindingCode.PoolUnhealthy or FindingCode.PoolMemberMissing or FindingCode.PoolMemberFailing or FindingCode.PoolMemberRetired
+            or FindingCode.SpaceFailed or FindingCode.SpaceOffline or FindingCode.PoolUnread => "storage-spaces",
         _ => "history",
     };
 

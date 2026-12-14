@@ -6,4 +6,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Reads the primordial pool of the machine it runs on, to try the WMI path where no pool was made. -->
+    <InternalsVisibleTo Include="DonO.Integration.Tests" />
+  </ItemGroup>
 </Project>
