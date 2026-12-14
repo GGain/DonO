@@ -1,0 +1,55 @@
+name: Đề xuất hỗ trợ ứng dụng
+description: Một phần mềm đang chiếm nhiều dung lượng ổ C mà Dọn Ổ chưa nhận diện
+labels: ["rule-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thông tin bạn gửi có thể được dùng để viết rule. Rule của Dọn Ổ được phát hành theo CC0 1.0, tức là ai cũng được dùng lại.
+  - type: input
+    id: app-name
+    attributes:
+      label: Tên ứng dụng
+      placeholder: "Ví dụ: D5 Render"
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: Phiên bản ứng dụng
+  - type: dropdown
+    id: category
+    attributes:
+      label: Nhóm
+      options:
+        - Kiến trúc / 3D
+        - Đồ họa / video
+        - Lập trình
+        - Nhắn tin (OTT) / mạng xã hội
+        - Văn phòng / kế toán
+        - Game / giả lập
+        - Trình duyệt
+        - Hệ thống Windows
+        - Khác
+    validations:
+      required: true
+  - type: textarea
+    id: paths
+    attributes:
+      label: Thư mục chiếm dung lượng
+      description: Thay tên người dùng bằng `%USERPROFILE%`, và không ghi tên dự án hay tên khách hàng.
+      placeholder: |
+        %LOCALAPPDATA%\Ten App\Cache   (khoảng 12 GB)
+    validations:
+      required: true
+  - type: textarea
+    id: what-is-it
+    attributes:
+      label: Bạn biết gì về dữ liệu này?
+      description: Đó là cache, bản sao lưu hay dữ liệu dự án? Xóa đi thì app có tự tạo lại không? Có tài liệu nào nói về nó không?
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Đóng góp
+      options:
+        - label: Tôi muốn tự viết rule cho ứng dụng này (xem docs/RULES.md)

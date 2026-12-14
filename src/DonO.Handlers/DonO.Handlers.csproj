@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Built-in cleanup handlers (docker, wsl, npm, nuget, dism, windows-update...). RULES §12. -->
+  <ItemGroup>
+    <ProjectReference Include="..\DonO.Core\DonO.Core.csproj" />
+  </ItemGroup>
+</Project>

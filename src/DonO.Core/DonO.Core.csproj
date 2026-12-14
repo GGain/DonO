@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Engine: rules, resolvers, safety, scanning, planning, execution, journal, sync. No UI dependency. -->
+  <ItemGroup>
+    <ProjectReference Include="..\DonO.Native\DonO.Native.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Disk health reads the System and Partition logs (docs/disks/DISK-HEALTH.md). -->
+    <PackageReference Include="System.Diagnostics.EventLog" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- What SMART attributes mean, by vendor and family (docs/disks/SMART-ATTRIBUTES.md). -->
+    <EmbeddedResource Include="Disks\smart-attributes.json" LogicalName="DonO.Core.Disks.smart-attributes.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DonO.Core.Tests" />
+    <InternalsVisibleTo Include="DonO.Integration.Tests" />
+  </ItemGroup>
+</Project>

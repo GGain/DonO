@@ -1,0 +1,207 @@
+<UserControl x:Class="DonO.App.Views.DupesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:infra="clr-namespace:DonO.App.Infrastructure">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="390" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- What to do: the same choices as dono-cli dupes scan / report / compare. -->
+        <DockPanel Background="#FAFAFB">
+            <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="24,12">
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="{Binding RunText}" Command="{Binding RunCommand}" Style="{StaticResource Primary}" IsDefault="True" />
+                    <Button Content="Hủy" Command="{Binding CancelCommand}" Style="{StaticResource Secondary}" />
+                </StackPanel>
+            </Border>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="24,24,20,12" IsEnabled="{Binding IsRunning, Converter={StaticResource Inverse}}">
+                    <TextBlock Text="Dữ liệu trùng" Style="{StaticResource PageTitle}" />
+                    <TextBlock Style="{StaticResource Lead}"
+                               Text="Tìm file, thư mục và bản clone git bị trùng, rồi gợi ý bản nào có thể xoá. Xét cả tình trạng ổ, để bản nên giữ nằm trên ổ ổn định. Chỉ đọc, không xoá gì." />
+
+                    <TextBlock Text="Việc cần làm" Style="{StaticResource SectionTitle}" />
+                    <RadioButton Content="Quét tìm dữ liệu trùng" IsChecked="{Binding IsScan}" GroupName="Mode" Margin="0,2" />
+                    <RadioButton Content="Xuất lại báo cáo từ lần quét trước" IsChecked="{Binding IsReport}" GroupName="Mode" Margin="0,2" />
+                    <RadioButton Content="So hai thư mục trước khi xoá một bên" IsChecked="{Binding IsCompare}" GroupName="Mode" Margin="0,2" />
+
+                    <!-- Scan: the drives or folders. -->
+                    <StackPanel Visibility="{Binding IsScan, Converter={StaticResource Visible}}">
+                        <TextBlock Text="Quét ổ hoặc thư mục nào" Style="{StaticResource SectionTitle}" Margin="0,16,0,6" />
+                        <ItemsControl ItemsSource="{Binding Folders}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <Button DockPanel.Dock="Right" Content="Bỏ" Style="{StaticResource Small}"
+                                                Command="{Binding DataContext.RemoveFolder, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}" />
+                                        <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding}" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="Thêm ổ hoặc thư mục..." Command="{Binding AddFolder}" Style="{StaticResource Secondary}"
+                                HorizontalAlignment="Left" Margin="0,6,0,0" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
+                                   Text="Không chọn gì thì quét mọi ổ cố định trong máy, bỏ qua ổ đang ở mức nguy hiểm. Dọn Ổ sẽ hỏi lại trước khi bắt đầu." />
+                    </StackPanel>
+
+                    <!-- Compare: the two folders. -->
+                    <StackPanel Visibility="{Binding IsCompare, Converter={StaticResource Visible}}">
+                        <TextBlock Text="Hai thư mục cần so" Style="{StaticResource SectionTitle}" Margin="0,16,0,6" />
+                        <TextBlock Text="Thư mục A" Margin="0,0,0,4" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Chọn..." Command="{Binding PickA}" Style="{StaticResource Small}" />
+                            <TextBox Text="{Binding A, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Thư mục A" />
+                        </DockPanel>
+                        <TextBlock Text="Thư mục B" Margin="0,8,0,4" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Chọn..." Command="{Binding PickB}" Style="{StaticResource Small}" />
+                            <TextBox Text="{Binding B, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Thư mục B" />
+                        </DockPanel>
+                        <CheckBox Content="Ghi danh sách file chỉ có ở một bên ra file văn bản" IsChecked="{Binding SaveList}" Margin="0,10,0,2" />
+                        <DockPanel IsEnabled="{Binding SaveList}" Margin="0,4,0,0">
+                            <Button DockPanel.Dock="Right" Content="Chọn..." Command="{Binding PickSaveFolder}" Style="{StaticResource Small}" />
+                            <TextBox Text="{Binding SaveFolder, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nơi ghi danh sách" />
+                        </DockPanel>
+                    </StackPanel>
+
+                    <!-- Scan and report: what counts as a duplicate. -->
+                    <StackPanel Visibility="{Binding IsAnalysis, Converter={StaticResource Visible}}">
+                        <TextBlock Text="Tùy chọn" Style="{StaticResource SectionTitle}" Margin="0,16,0,6" />
+                        <CheckBox Content="So toàn bộ nội dung các file nghi trùng" IsChecked="{Binding Verify}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Chậm nhưng chắc chắn. Dừng giữa chừng thì lần sau chạy tiếp." />
+                        <CheckBox Content="Phân tích các bản clone git" IsChecked="{Binding Git}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Git đọc trên mọi ổ được quét." />
+                        <Grid Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="90" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="So nội dung file từ cỡ" VerticalAlignment="Center" />
+                            <TextBox Grid.Column="1" Text="{Binding MinSize, UpdateSourceTrigger=PropertyChanged}" Margin="0,2" AutomationProperties.Name="Cỡ file nhỏ nhất" />
+                            <TextBlock Grid.Row="1" Text="Báo cặp thư mục trùng từ cỡ" VerticalAlignment="Center" />
+                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MinFolder, UpdateSourceTrigger=PropertyChanged}" Margin="0,2" AutomationProperties.Name="Cỡ thư mục nhỏ nhất" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,0" Text="Ví dụ 500KB, 1MB, 2GB. File nhỏ hơn chỉ so tên và kích thước." />
+                        <StackPanel Visibility="{Binding IsReport, Converter={StaticResource Visible}}">
+                            <DockPanel Margin="0,8,0,0">
+                                <TextBlock Text="Chỉ mở file trên các ổ" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <TextBox Text="{Binding ReadOn, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Chỉ mở file trên các ổ" />
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                       Text="Ví dụ DE. Ổ khác dùng kết quả đã lưu. Dùng khi có ổ đang lỗi; phải tắt phân tích bản clone git. Để trống thì mở lại được mọi ổ." />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Every task: the disks and where things go. -->
+                    <TextBlock Text="Tình trạng ổ" Style="{StaticResource SectionTitle}" Margin="0,16,0,6" />
+                    <CheckBox Content="Kiểm tra tình trạng ổ trước khi đọc" IsChecked="{Binding DiskCheck}" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Như trang Ổ đĩa, không lưu lịch sử. Ổ đang ở mức nguy hiểm sẽ không bị đọc." />
+                    <CheckBox Content="Đọc thêm SMART của ổ sau card SAS/RAID" IsChecked="{Binding ElevatedSmart}" IsEnabled="{Binding DiskCheck}" />
+                    <TextBlock Style="{StaticResource Hint}" Text="Cần quyền quản trị: Windows sẽ hỏi một lần." />
+
+                    <Expander Header="Nâng cao" Margin="0,10,0,0">
+                        <StackPanel Margin="0,8,0,0">
+                            <CheckBox Content="Đọc mọi ổ cùng lúc" IsChecked="{Binding Parallel}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="Nhanh hơn, nhưng chỉ nên dùng khi nguồn, cáp và các ổ đều ổn định." />
+                            <CheckBox Content="Vẫn đọc ổ đang ở mức nguy hiểm" IsChecked="{Binding ReadFailing}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="Đọc nhiều có thể làm ổ hỏng nhanh hơn: chép dữ liệu quan trọng ra trước." />
+                            <StackPanel Visibility="{Binding IsAnalysis, Converter={StaticResource Visible}}">
+                                <TextBlock Text="Nơi ghi báo cáo (thư mục, hoặc file .html)" Margin="0,8,0,4" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Chọn..." Command="{Binding PickReportFolder}" Style="{StaticResource Small}" />
+                                    <TextBox Text="{Binding ReportFolder, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nơi ghi báo cáo" />
+                                </DockPanel>
+                            </StackPanel>
+                            <TextBlock Text="Thư mục lưu chỉ mục và bộ nhớ đệm" Margin="0,10,0,4" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Chọn..." Command="{Binding PickCache}" Style="{StaticResource Small}" />
+                                <TextBox Text="{Binding Cache, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Thư mục lưu chỉ mục" />
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Để lần sau không phải đọc lại file đã so." />
+                            <TextBlock Text="File lịch sử ổ (chỉ đọc)" Margin="0,10,0,4" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Chọn..." Command="{Binding PickDiskHistory}" Style="{StaticResource Small}" />
+                                <TextBox Text="{Binding DiskHistory, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="File lịch sử ổ" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+
+        <!-- The result: progress while it runs, then a summary and the report. -->
+        <Grid Grid.Column="1" Margin="24,20,24,16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <StackPanel Visibility="{Binding IsRunning, Converter={StaticResource Visible}}">
+                <TextBlock Text="{Binding Status}" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" />
+                <ProgressBar Style="{StaticResource Busy}" />
+            </StackPanel>
+
+            <!-- The limit sits on the ScrollViewer itself: on an Auto row it would only clip the end, with no scroll bar. -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" MaxHeight="360">
+                <StackPanel>
+                    <Border CornerRadius="6" Padding="14,10" Margin="0,0,0,8" Background="{StaticResource AccentSoft}"
+                            Visibility="{Binding Summary, Converter={StaticResource NotNull}}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap" Foreground="{StaticResource Ink}" />
+                            <TextBox Text="{Binding Detail, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0"
+                                     TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="12.5" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <!-- After a restart: the report of the last scan, with its suggestions, one click away. -->
+                    <Border CornerRadius="6" Padding="14,10" Margin="0,0,0,8" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                            Visibility="{Binding LastReportShown, Converter={StaticResource Visible}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Xem lại báo cáo" Command="{Binding ShowLastReport}" Style="{StaticResource Small}"
+                                    VerticalAlignment="Center" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding LastReportText}" FontWeight="SemiBold" Foreground="{StaticResource Ink}" />
+                                <TextBlock Text="Báo cáo đã lưu của lần quét đó, kèm các gợi ý giữ/bỏ." Foreground="{StaticResource Muted}" FontSize="12.5"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding Notes}" Focusable="False" Margin="0,0,0,6" />
+                    <ItemsControl ItemsSource="{Binding OnlyOneSide}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12.5" Margin="0,1" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- While a run goes on: its messages. After: the report. -->
+            <ListBox Grid.Row="2" ItemsSource="{Binding Log}" Margin="0,10,0,0" FontFamily="Consolas" FontSize="12.5"
+                     BorderBrush="{StaticResource Line}" Visibility="{Binding IsRunning, Converter={StaticResource Visible}}"
+                     AutomationProperties.Name="Tiến độ" infra:AutoScroll.Enabled="True" />
+
+            <DockPanel Grid.Row="2" Margin="0,10,0,0" Visibility="{Binding ReportPath, Converter={StaticResource NotNull}}">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <TextBlock Text="Báo cáo chi tiết" Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Mở bằng trình duyệt" Command="{Binding OpenInBrowser}" Style="{StaticResource Small}" />
+                        <Button Content="Mở thư mục chứa báo cáo" Command="{Binding OpenReportFolder}" Style="{StaticResource Small}" />
+                    </StackPanel>
+                </DockPanel>
+                <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+                    <infra:ReportView Tab="{Binding ReportTab}" ReportPath="{Binding ReportPath}" />
+                </Border>
+            </DockPanel>
+        </Grid>
+    </Grid>
+</UserControl>

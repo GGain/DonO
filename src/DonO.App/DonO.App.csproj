@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>DonO</AssemblyName>
+    <RootNamespace>DonO.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Program.Main decides first whether this run is the elevated helper (DESIGN §B9), before any window exists. -->
+    <StartupObject>DonO.App.Program</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DonO.Core\DonO.Core.csproj" />
+    <ProjectReference Include="..\DonO.Handlers\DonO.Handlers.csproj" />
+    <ProjectReference Include="..\DonO.DupScan\DonO.DupScan.csproj" />
+    <ProjectReference Include="..\DonO.Workflows\DonO.Workflows.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DonO.App.Tests" />
+  </ItemGroup>
+</Project>

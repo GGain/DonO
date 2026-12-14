@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>dono-cli</AssemblyName>
+    <RootNamespace>DonO.Cli</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Spectre.Console" />
+    <PackageReference Include="Spectre.Console.Cli" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DonO.Core\DonO.Core.csproj" />
+    <ProjectReference Include="..\DonO.Handlers\DonO.Handlers.csproj" />
+    <ProjectReference Include="..\DonO.DupScan\DonO.DupScan.csproj" />
+    <ProjectReference Include="..\DonO.Workflows\DonO.Workflows.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DonO.Cli.Tests" />
+  </ItemGroup>
+</Project>

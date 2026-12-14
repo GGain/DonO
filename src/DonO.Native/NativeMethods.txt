@@ -1,0 +1,43 @@
+// Win32 APIs used by Dọn Ổ. CsWin32 generates the P/Invoke code at build time.
+
+// Batch directory enumeration with allocation size (DESIGN §A3)
+GetFileInformationByHandleEx
+FILE_ID_BOTH_DIR_INFO
+
+// Handle-based open / verify / delete (DESIGN §B4.1, §B8)
+CreateFile
+GetFinalPathNameByHandle
+GetLongPathName
+SetFileInformationByHandle
+FILE_DISPOSITION_INFO_EX
+
+// Free space measurement and drive checks (DESIGN §B6.4, §B10)
+GetDiskFreeSpaceEx
+GetDriveType
+
+// Restart Manager: which process holds a file (DESIGN §B7)
+RmStartSession
+RmRegisterResources
+RmGetList
+RmEndSession
+
+// Known Folders, correct even when redirected to D: or OneDrive (RULES §4)
+SHGetKnownFolderPath
+
+// Physical disk number, seek penalty (HDD/SSD) and volume serial (DESIGN §A3)
+DeviceIoControl
+IOCTL_STORAGE_GET_DEVICE_NUMBER
+IOCTL_STORAGE_QUERY_PROPERTY
+STORAGE_DEVICE_NUMBER
+STORAGE_PROPERTY_QUERY
+DEVICE_SEEK_PENALTY_DESCRIPTOR
+GetVolumeInformation
+
+// Physical disk identity, size and health: SMART, NVMe health log, ATA pass-through (docs/disks/DISK-HEALTH.md)
+IOCTL_STORAGE_PREDICT_FAILURE
+IOCTL_DISK_GET_DRIVE_GEOMETRY_EX
+IOCTL_SCSI_PASS_THROUGH
+SCSI_PASS_THROUGH
+
+// Process of the client of a named pipe: the elevated helper is checked before its answer is read (DESIGN §B9)
+GetNamedPipeClientProcessId

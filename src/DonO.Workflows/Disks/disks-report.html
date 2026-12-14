@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Tình trạng ổ đĩa</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --line: #e7e7e7; --axis: #c2c2c2;
+  --accent: #257de0; --accent-ink: #1757ac; --track: #cce3fd; --empty: #f0f0f0; --hover: #f2f6fb;
+  --good: #0aac23; --good-ink: #006c10; --warning: #fbb315; --critical: #dc3c3d;
+  --warn-wash: #fef3d6; --bad-wash: #fbe4e4; --bad-ink: #c02a2b; --warn-ink: #8a5a00;
+  /* Errors per day, few to many: pale to deep. Validated as an ordinal ramp. */
+  --seq-1: #84b9f3; --seq-2: #519ced; --seq-3: #257de0; --seq-4: #1b64be; --seq-5: #0e3d7e;
+  /* Power events: three categorical hues that stay apart in every pair, ink, and the status red; each also has its own shape. */
+  --ev-boot: #257de0; --ev-resume: #00b894; --ev-sleep: #f2a600;
+  --shadow: 0 6px 24px rgba(0, 0, 0, .12);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --line: #303030; --axis: #474747;
+    --accent: #338ced; --accent-ink: #84b9f3; --track: #0e3d7e; --empty: #232323; --hover: #212830;
+    --good-ink: #53c556; --warn-wash: #3a2f12; --bad-wash: #3d1c1c; --bad-ink: #f07374; --warn-ink: #f5c04a;
+    /* Few to many: a muted blue that barely stands off the surface, up to the most saturated blue. Chroma rises with the
+       count, so a day with many errors never reads as pale. */
+    --seq-1: #34507a; --seq-2: #2b66b2; --seq-3: #2479da; --seq-4: #2f8ff2; --seq-5: #55aaff;
+    --ev-boot: #338ced; --ev-resume: #00a888; --ev-sleep: #d28e05;
+    --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 0 24px; }
+header.top { padding-top: 28px; padding-bottom: 6px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 4px; font-weight: 600; }
+h2 { font-size: 26px; line-height: 1.25; margin: 0 0 8px; font-weight: 600; }
+h3 { font-size: 19px; margin: 30px 0 4px; font-weight: 600; }
+h4 { font-size: 15px; margin: 0 0 4px; font-weight: 600; }
+p { margin: 0 0 12px; max-width: 86ch; }
+a { color: var(--accent-ink); }
+.muted { color: var(--ink-2); }
+.small { font-size: 13px; }
+
+nav.toc { position: sticky; top: 0; z-index: 5; background: var(--page); border-bottom: 1px solid var(--line); }
+nav.toc .wrap { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: thin; }
+nav.toc a { color: var(--ink-2); text-decoration: none; padding: 10px 12px; white-space: nowrap; border-bottom: 2px solid transparent; display: inline-flex; gap: 6px; align-items: center; }
+nav.toc a:hover { color: var(--ink); }
+nav.toc a.current { color: var(--ink); border-color: var(--accent); font-weight: 600; }
+nav.toc .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-2); flex: none; }
+nav.toc .dot.good { background: var(--good); } nav.toc .dot.warn { background: var(--warning); } nav.toc .dot.bad { background: var(--critical); }
+section.part { padding: 28px 0 36px; border-bottom: 1px solid var(--line); scroll-margin-top: 48px; }
+section.part:last-of-type { border-bottom: 0; }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+
+.term { color: inherit; text-decoration: underline dotted var(--ink-2); text-underline-offset: 3px; cursor: help; }
+.term:hover { text-decoration-color: var(--accent); color: var(--accent-ink); }
+th .term { color: var(--ink-2); }
+.term.star { text-decoration: none; color: var(--ink-2); font-size: 13px; font-weight: 400; vertical-align: super; line-height: 0; padding: 0 2px; }
+
+.badge { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; white-space: nowrap; font-weight: 600; }
+.badge::before { content: attr(data-icon); display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; font-weight: 700; color: #fff; background: var(--ink-2); flex: none; }
+.badge.good::before { background: var(--good); }
+.badge.warn::before { background: var(--warning); color: #0b0b0b; }
+.badge.bad::before { background: var(--critical); }
+.badge.info::before { background: var(--ink-2); font-style: italic; font-family: Georgia, serif; }
+.badge.big { font-size: 15px; } .badge.big::before { width: 22px; height: 22px; font-size: 13px; }
+
+.verdict { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; align-items: start; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--ink-2); border-radius: 8px; padding: 16px 18px; margin: 16px 0; }
+.verdict.bad { border-left-color: var(--critical); } .verdict.warn { border-left-color: var(--warning); } .verdict.good { border-left-color: var(--good); }
+.verdict .icon { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 18px; color: #fff; background: var(--ink-2); grid-row: span 2; }
+.verdict.bad .icon { background: var(--critical); } .verdict.warn .icon { background: var(--warning); color: #0b0b0b; } .verdict.good .icon { background: var(--good); }
+.verdict b { font-size: 18px; font-weight: 600; }
+.verdict p { margin: 0; }
+.verdict-list { margin: 6px 0 8px; padding-left: 20px; }
+.verdict-list li { margin: 2px 0; }
+.verdict-list a { color: inherit; text-decoration-color: var(--ink-2); }
+h3.dtitle { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
+.disk-detail .sechead { align-items: flex-start; margin-bottom: 4px; }
+
+.note { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 10px 14px; margin: 10px 0; font-size: 13px; color: var(--ink-2); }
+.note p { margin: 0; }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 12px 0; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tile .label { color: var(--ink-2); font-size: 13px; }
+.tile .value { font-size: 24px; font-weight: 600; line-height: 1.25; display: flex; align-items: center; gap: 8px; }
+.tile .value small { font-size: 13px; font-weight: 400; color: var(--ink-2); }
+.tile .sub { color: var(--ink-2); font-size: 12px; }
+.tile.warn { background: var(--warn-wash); } .tile.bad { background: var(--bad-wash); }
+.tile .flag { font-size: 12px; font-weight: 600; display: inline-flex; gap: 4px; align-items: center; }
+/* What rose in the period, on a lifetime counter: only this line is marked, never the whole tile. */
+.tile .alert { align-self: flex-start; display: inline-flex; gap: 6px; align-items: baseline; font-size: 12px; padding: 2px 8px 2px 6px; border-radius: 6px; margin-top: 4px; color: var(--ink); }
+.tile .alert .ico { transform: translateY(3px); }
+.tile .alert.bad { background: var(--bad-wash); } .tile .alert.warn { background: var(--warn-wash); }
+.tile .alert.info { color: var(--ink-2); padding-left: 0; }
+
+.meter { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; margin-top: 6px; position: relative; }
+.meter i { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
+.meter.warn i { background: var(--warning); } .meter.bad i { background: var(--critical); }
+.meter.used { min-width: 90px; }
+.meter .tick { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ink); opacity: .55; }
+.meter.score { width: 90px; margin-left: auto; overflow: visible; }
+.meter.score i { border-radius: 4px; }
+.meter.score .tick { top: -3px; bottom: -3px; background: var(--ink-2); opacity: 1; }
+.meter.score .tick.thr { background: var(--critical); }
+table.smart td.num b { font-weight: 600; white-space: nowrap; }
+.hexb { white-space: nowrap; color: var(--ink-2); } .hexb b { color: var(--ink); font-weight: 700; }
+.guide { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 6px 0 10px; }
+.guide > div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; font-size: 13.5px; }
+.guide p { margin: 4px 0; }
+.examples { display: grid; gap: 10px; margin-bottom: 12px; }
+.example { border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 8px 8px 0; padding: 10px 14px; font-size: 13.5px; }
+.example p { margin: 6px 0; }
+.bytes { display: inline-grid; grid-template-columns: repeat(6, minmax(44px, auto)); gap: 4px 6px; margin: 4px 0 2px; }
+.bytes .b { font-family: "Cascadia Mono", Consolas, monospace; font-size: 14px; text-align: center; padding: 3px 0; border-radius: 4px; border: 1px solid var(--line); color: var(--ink-2); grid-row: 1; }
+.bytes .b.on { border-color: var(--accent); background: var(--hover); color: var(--ink); font-weight: 700; }
+.bytes .lbl { grid-row: 2; text-align: center; font-size: 12px; color: var(--ink-2); border-top: 2px solid var(--accent); padding-top: 3px; line-height: 1.3; }
+.bytes .lbl b { color: var(--ink); font-size: 13px; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin: 12px 0; }
+.dcard { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--ink-2); border-radius: 8px; padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 6px; }
+.dcard.bad { border-top-color: var(--critical); } .dcard.warn { border-top-color: var(--warning); } .dcard.good { border-top-color: var(--good); }
+.dcard-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dcard-name { font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.dcard ul { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.dcard li { font-size: 13px; display: flex; gap: 6px; align-items: baseline; }
+.dcard .stats { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--ink-2); border-top: 1px solid var(--line); padding-top: 8px; margin-top: auto; }
+.dcard .stats b { color: var(--ink); font-weight: 600; }
+.dcard .go { font-size: 13px; align-self: flex-start; }
+.vols { display: flex; flex-direction: column; gap: 6px; margin: 2px 0; }
+.vol { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.vol-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.vol-head .free { color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vol-track { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; min-width: 4px; }
+.vol-track i { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
+.vol-track.warn i { background: var(--warning); }
+.dname b { font-weight: 600; }
+.dname .parts { color: var(--ink-2); font-weight: 400; }
+.picker { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 8px 0 4px; }
+.picker select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 6px 10px; min-width: min(100%, 420px); max-width: 100%; }
+details.fold { margin: 22px 0 0; }
+details.fold > summary { cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: center; font-size: 19px; font-weight: 600; padding: 6px 0; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: "▸"; color: var(--ink-2); width: 12px; transition: transform .15s; display: inline-block; }
+details.fold[open] > summary::before { transform: rotate(90deg); }
+details.fold > summary .count { font-weight: 400; font-size: 13px; color: var(--ink-2); }
+details.fold > summary.bad { color: var(--bad-ink); } details.fold > summary.warn { color: var(--warn-ink); }
+details.fold.big > summary { font-size: 26px; }
+details.fold.group { margin: 10px 0 0; }
+details.fold.group > summary { font-size: 16.5px; }
+tr.bad td { background: var(--bad-wash); }
+tr.bad td:first-child { box-shadow: inset 3px 0 0 var(--critical); }
+tr.warn td { background: var(--warn-wash); }
+tr.warn td:first-child { box-shadow: inset 3px 0 0 var(--warning); }
+.ev-icon { display: inline-block; vertical-align: -2px; margin-right: 6px; }
+.rule-levels { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.ico { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; font-size: 10px; font-weight: 700; color: #fff; background: var(--ink-2); flex: none; transform: translateY(2px); }
+.ico.bad { background: var(--critical); } .ico.warn { background: var(--warning); color: #0b0b0b; } .ico.good { background: var(--good); } .ico.info { background: var(--ink-2); }
+
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-top: 10px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child > td { border-bottom: 0; }
+th { font-weight: 600; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.bad { background: var(--bad-wash); } td.warn { background: var(--warn-wash); }
+td .cellv { display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; font-variant-numeric: tabular-nums; }
+td .na { color: var(--ink-2); }
+.matrix td:first-child, .matrix th:first-child { position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.matrix td.bad:first-child, .matrix td.warn:first-child { background: var(--surface); }
+.matrix tbody tr:hover td { filter: brightness(.98); }
+
+figure.chart { margin: 12px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px 10px; }
+figure.chart figcaption b { font-weight: 600; font-size: 15.5px; }
+figure.chart figcaption .muted { font-size: 13px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); margin: 6px 0 4px; align-items: center; }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.key-line { width: 18px; height: 2px; background: var(--accent); border-radius: 1px; }
+.key-tick { width: 2px; height: 14px; background: var(--ink-2); opacity: .55; }
+.key-tick.dashed { background: repeating-linear-gradient(to bottom, var(--ink-2) 0 3px, transparent 3px 6px); }
+.key-dot.warn { background: var(--warning); }
+.key-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.key-dot.bad { background: var(--critical); }
+.key-sq { width: 12px; height: 12px; border-radius: 2px; }
+.key-band { width: 18px; height: 12px; border-radius: 2px; background: var(--critical); opacity: .16; }
+.key-band.warn { background: var(--warning); opacity: .22; }
+.key-ev { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 8px solid var(--bad-ink); }
+.plot { width: 100%; overflow-x: auto; }
+.plot svg { display: block; }
+.plot text { fill: var(--ink-2); font-size: 11px; font-family: "Segoe UI", system-ui, sans-serif; }
+.plot .grid { stroke: var(--line); stroke-width: 1; }
+.plot .axis { stroke: var(--axis); stroke-width: 1; }
+.plot .series { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.plot .area { fill: var(--accent); opacity: .1; }
+.plot .pt { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.plot .pt.bad { fill: var(--critical); }
+.plot .boot { stroke: var(--ink-2); stroke-width: 1.5; opacity: .4; }
+.plot .boot.restart { stroke-dasharray: 3 3; }
+.plot .pt.warn { fill: var(--warning); }
+.plot .span { fill: var(--critical); opacity: .1; } .plot .span.warn { fill: var(--warning); opacity: .16; }
+.plot .ev { fill: var(--bad-ink); stroke: var(--surface); stroke-width: 1; }
+.moments { margin: 2px 0 0; padding-left: 16px; } .moments li { margin: 1px 0; }
+.plot .cross { stroke: var(--ink-2); stroke-width: 1; }
+.plot .cell { rx: 2; }
+.plot .cell:hover, .plot .cell.on { stroke: var(--ink); stroke-width: 1.5; }
+.plot .lbl { fill: var(--ink); font-weight: 600; }
+.plot .rowlbl { fill: var(--ink); font-size: 12px; }
+.plot .hit { fill: transparent; cursor: default; }
+details.table-view { margin-top: 8px; }
+details.table-view summary { cursor: pointer; color: var(--accent-ink); font-size: 13px; }
+details.table-view .scroll { max-height: 360px; overflow: auto; }
+
+.finding { display: grid; grid-template-columns: 24px 1fr; gap: 2px 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+.finding:first-child { border-top: 0; }
+.finding .ico { width: 20px; height: 20px; font-size: 12px; transform: none; }
+.finding b { font-weight: 600; }
+.finding p { margin: 2px 0 0; }
+.finding details { grid-column: 2; font-size: 13px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 6px; }
+.family { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 12px; }
+.family h4 { margin: 0 0 4px; }
+ul.sources { padding-left: 18px; } ul.sources li { margin: 4px 0; }
+.chip.warn { border-color: var(--warning); background: var(--warn-wash); color: var(--warn-ink); margin-left: 6px; }
+.chip { font-size: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 4px 16px; margin: 10px 0; }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 16px; margin: 10px 0; }
+.facts div { padding: 6px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; }
+.facts dt { color: var(--ink-2); font-size: 13px; }
+.facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+.sechead { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+
+#glossary dl { margin: 8px 0 0; display: grid; gap: 8px; }
+#glossary .entry { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; scroll-margin-top: 56px; transition: background .4s; }
+#glossary .entry:target, #glossary tr:target td:first-child { background: var(--hover); box-shadow: inset 3px 0 0 var(--accent); }
+#glossary tr:target td { background: var(--hover); }
+#glossary dt { font-weight: 600; }
+#glossary dt .en { font-weight: 400; color: var(--ink-2); font-size: 13px; margin-left: 6px; }
+#glossary dd { margin: 4px 0 0; }
+#glossary dd p { margin: 0 0 6px; }
+#glossary dd p:last-child { margin: 0; }
+#glossary tr { scroll-margin-top: 56px; }
+
+#tip { position: fixed; z-index: 20; max-width: 340px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 8px 12px; font-size: 13px; pointer-events: none; }
+#tip .t-head { font-weight: 600; margin-bottom: 2px; }
+#tip .t-row { display: flex; gap: 16px; align-items: center; justify-content: space-between; white-space: nowrap; }
+#tip .t-row b { font-variant-numeric: tabular-nums; }
+#tip .t-row span { color: var(--ink-2); display: inline-flex; gap: 6px; align-items: center; }
+#tip .t-more { color: var(--accent-ink); margin-top: 4px; font-size: 12px; }
+#tip .t-note { margin-top: 4px; }
+#tip .t-src { margin-top: 4px; font-size: 12px; color: var(--ink-2); }
+#tip .t-key { width: 12px; height: 2px; background: var(--accent); display: inline-block; }
+#tip .t-key.bad { background: var(--critical); }
+#tip .t-key.warn { background: var(--warning); }
+footer { padding: 24px 0 48px; color: var(--ink-2); font-size: 13px; }
+
+@media (max-width: 640px) { .wrap { padding-left: 14px; padding-right: 14px; } .verdict { grid-template-columns: 1fr; } .verdict .icon { grid-row: auto; } }
+@media print { nav.toc, details.table-view summary, .picker { display: none; } section.part { break-inside: avoid-page; } body { background: #fff; } }
+@media (forced-colors: active) { .badge::before, .ico, .verdict .icon { forced-color-adjust: none; } }
+</style>
+</head>
+<body>
+<header class="top wrap">
+  <h1>Tình trạng ổ đĩa</h1>
+  <div class="muted" id="subtitle"></div>
+</header>
+<nav class="toc" aria-label="Mục lục"><div class="wrap" id="toc"></div></nav>
+<main class="wrap" id="main"></main>
+<footer class="wrap" id="footer"></footer>
+<div id="tip" role="tooltip" hidden></div>
+<script type="application/json" id="data">/*REPORT-DATA*/</script>
+<script>
+'use strict';
+const data = JSON.parse(document.getElementById('data').textContent);
+
+/* ---------- Glossary: every term the page underlines. "short" is the tooltip; "long" the full entry. ---------- */
+const GLOSSARY = [
+  { group: 'Mức đánh giá' },
+  { key: 'level-critical', name: 'Nguy hiểm', en: 'Critical',
+    short: 'Có dấu hiệu ổ đang hỏng hoặc dữ liệu đã bị mất. Sao lưu dữ liệu quan trọng của ổ này trước khi làm gì khác.',
+    long: 'Một ổ được xếp Nguy hiểm khi có ít nhất một phát hiện nghiêm trọng: mất kết nối trong lúc máy chạy, tự tắt bật nhiều lần, mất dữ liệu đang ghi, số sector hỏng tăng, ổ tự báo sắp hỏng, hoặc chỉ số SMART chạm ngưỡng hỏng của hãng.\n\nNên làm: chép dữ liệu quan trọng sang ổ ổn định, không ghi thêm dữ liệu quan trọng lên ổ này, rồi tìm nguyên nhân (nguồn điện, cáp, card điều khiển, hay chính ổ).' },
+  { key: 'level-warning', name: 'Nên xem lại', en: 'Warning',
+    short: 'Có dấu hiệu bất thường nhưng chưa tới mức nguy hiểm. Nên theo dõi và sao lưu.',
+    long: 'Ví dụ: Windows phải đọc/ghi lại, ổ không phản hồi trong chốc lát, NTFS phải tự sửa cấu trúc thư mục, nhiệt độ cao, có sector hỏng nhưng không tăng thêm, hoặc lỗi toàn vẹn dữ liệu cũ trên ổ NVMe.' },
+  { key: 'level-good', name: 'Tốt', en: 'Good',
+    short: 'Không thấy dấu hiệu bất thường trong số liệu đọc được và trong nhật ký Windows của khoảng thời gian xét.',
+    long: 'Tốt không có nghĩa là ổ chắc chắn không hỏng: ổ có thể hỏng đột ngột mà không báo trước. Vẫn cần sao lưu dữ liệu quan trọng.' },
+  { key: 'severity-info', name: 'Thông tin', en: 'Info',
+    short: 'Ghi chú về nguồn số liệu hoặc giới hạn của lần đọc. Không làm thay đổi mức đánh giá của ổ.' },
+
+  { group: 'Ổ đĩa và cách kết nối' },
+  { key: 'hdd', name: 'HDD (ổ cứng cơ)', en: 'Hard disk drive',
+    short: 'Ổ dùng đĩa từ quay và đầu đọc di chuyển. Nhạy với rung, sốc, nhiệt và mất điện khi đang ghi.',
+    long: 'Bề mặt đĩa có thể sinh ra sector hỏng theo thời gian; ổ có sẵn vùng dự phòng để thay thế. Số sector đã thay thế tăng dần là dấu hiệu ổ đang xuống cấp.' },
+  { key: 'ssd', name: 'SSD', en: 'Solid-state drive',
+    short: 'Ổ dùng chip nhớ flash, không có bộ phận chuyển động. Tuổi thọ tính theo lượng dữ liệu đã ghi.' },
+  { key: 'nvme', name: 'NVMe', en: 'NVM Express',
+    short: 'Chuẩn SSD tốc độ cao cắm qua PCIe (thường là khe M.2). Ổ NVMe báo tình trạng qua bảng health log riêng, không dùng bảng SMART kiểu SATA.' },
+  { key: 'virtual', name: 'Ổ ảo', en: 'Virtual disk',
+    short: 'Ổ được tạo từ một file (VHD/VHDX), ví dụ của WSL, Docker hay Kho cá nhân của OneDrive. Không phải ổ cứng thật nên không có SMART.',
+    long: 'Ổ ảo có thể được gắn vào và tháo ra bất cứ lúc nào, nên DonO không coi việc nó xuất hiện hay biến mất là mất kết nối.' },
+  { key: 'bus-sata', name: 'SATA', en: 'Serial ATA',
+    short: 'Chuẩn kết nối phổ biến của ổ cứng và SSD 2,5 inch, cắm vào cổng trên bo mạch chủ.' },
+  { key: 'bus-sas', name: 'Card SAS', en: 'SAS host bus adapter',
+    short: 'Ổ cắm qua card mở rộng SAS. Card nhận cả ổ SATA; Windows báo các ổ này là “SAS”. Đọc SMART qua card cần quyền quản trị.',
+    long: 'Windows không cho đọc SMART của ổ sau card SAS theo cách thông thường. DonO đọc được khi chạy với quyền quản trị, bằng lệnh SAT pass-through. Khi một ổ không phản hồi, card có thể phải reset kết nối, làm mọi ổ trên card gián đoạn một lúc.' },
+  { key: 'bus-other', name: 'Kiểu kết nối', en: 'Bus type',
+    short: 'Cách ổ được nối với máy: SATA, NVMe (PCIe), card SAS/RAID, USB, hay file ảo.' },
+  { key: 'disk-number', name: 'Số ổ', en: 'Disk number',
+    short: 'Số thứ tự Windows gán cho ổ vật lý (Disk 0, 1, …). Số này có thể đổi sau mỗi lần khởi động hoặc khi ổ rớt rồi kết nối lại, nên DonO nhận ổ theo serial.' },
+  { key: 'serial', name: 'Serial', en: 'Serial number',
+    short: 'Số sê-ri hãng ghi trong ổ. Không bao giờ đổi, nên DonO dùng nó để nhận ra cùng một ổ qua các lần đọc.' },
+  { key: 'firmware', name: 'Firmware', en: 'Firmware',
+    short: 'Phiên bản phần mềm điều khiển nằm bên trong ổ.' },
+  { key: 'volume', name: 'Phân vùng và chữ ổ', en: 'Volume',
+    short: 'Một ổ vật lý có thể chia thành nhiều phân vùng, mỗi phân vùng mang một chữ (C:, D:, …). Lỗi của ổ vật lý ảnh hưởng mọi phân vùng trên nó.' },
+  { key: 'file-system', name: 'Hệ thống file (NTFS)', en: 'File system',
+    short: 'Cách sắp xếp file và thư mục trên phân vùng. NTFS ghi nhật ký thay đổi để tự sửa khi bị ngắt giữa chừng.' },
+
+  { group: 'Nguồn số liệu' },
+  { key: 'smart', name: 'SMART', en: 'Self-Monitoring, Analysis and Reporting Technology',
+    short: 'Bộ chỉ số ổ cứng và SSD SATA tự theo dõi: số lần bật, giờ chạy, sector hỏng, nhiệt độ, lỗi truyền…',
+    long: 'Mỗi chỉ số có một mã (ID), hai điểm do ổ tự chấm (hiện tại và tệ nhất), ngưỡng hỏng của hãng, và giá trị thô là số đo thật. DonO chủ yếu dùng số đo thật của các bộ đếm. Danh sách chỉ số ở cuối trang.' },
+  { key: 'smart-normalized', name: 'Giá trị chuẩn hoá', en: 'Normalized value (current / worst)',
+    short: 'Điểm ổ tự chấm cho chỉ số, thường bắt đầu từ 100 (hoặc 200, 253) và càng cao càng tốt. “Hiện tại” là điểm lúc đọc, “Tệ nhất” là điểm thấp nhất từng có. Điểm không phải số đo.',
+    long: 'Hãng tự quy số đo ra điểm theo công thức riêng. Ví dụ nhiệt độ luồng gió (BE) của Seagate: điểm = 100 − nhiệt độ, nên lúc ổ 35 °C điểm là 65; điểm tệ nhất 52 nghĩa là ổ từng nóng tới 48 °C. Điểm hiện tại hoặc tệ nhất xuống tới ngưỡng thì hãng coi chỉ số đó là hỏng.\n\nVài chỉ số nhiệt độ lấy luôn nhiệt độ làm điểm (C2 của Seagate): khi đó điểm không theo quy tắc “càng cao càng tốt”.' },
+  { key: 'smart-threshold', name: 'Ngưỡng hỏng', en: 'Threshold',
+    short: 'Điểm chuẩn hoá mà hãng coi là hỏng. Giá trị hiện tại xuống bằng hoặc dưới ngưỡng nghĩa là chỉ số đã chạm ngưỡng hỏng.',
+    long: 'Ngưỡng 0 nghĩa là chỉ số đó không dùng để báo hỏng. Chạm ngưỡng ở bất kỳ chỉ số nào làm ổ được xếp Nguy hiểm: sao lưu ngay.' },
+  { key: 'smart-raw', name: 'Giá trị thô', en: 'Raw value',
+    short: 'Số đo thật ổ ghi lại, nằm trong 6 byte: số lần, số giờ, số sector, nhiệt độ… Cách ghi do hãng định; có chỉ số ghép 2–3 số vào chung 6 byte, đọc liền thì ra số rất lớn.',
+    long: 'Cột “Số đo” tách giá trị thô theo các cách ghi phổ biến: nhiệt độ ở byte thấp nhất (kèm thấp nhất và cao nhất nếu có), số giờ ở 4 byte thấp, số lỗi và số lần đọc của Seagate (2 byte cao và 4 byte thấp), số khối đã ghi nhân 512 byte. Cột HEX in đậm các byte được dùng; byte 0 là cặp chữ số bên phải nhất.\n\nVí dụ thô 605.683.747 = HEX 00 00 24 1A 00 23: byte 23 = 35 °C lúc đọc, 1A = 26 °C thấp nhất và 24 = 36 °C cao nhất từ lúc bật. Chỉ số không có cách ghi công bố thì để nguyên, xem điểm.' },
+  { key: 'pass-through', name: 'SAT pass-through', en: 'SCSI/ATA Translation',
+    short: 'Cách gửi lệnh đọc SMART xuyên qua card SAS hoặc RAID. Chỉ đọc bảng SMART, không đụng tới dữ liệu trên ổ. Cần quyền quản trị.' },
+  { key: 'elevated', name: 'Quyền quản trị', en: 'Run as administrator',
+    short: 'Chạy dono-cli trong cửa sổ “Run as administrator”. Cần để đọc SMART của ổ sau card SAS hoặc RAID.',
+    long: 'Không có quyền quản trị, DonO vẫn đọc được ổ cắm thẳng vào bo mạch chủ (SATA, NVMe) và toàn bộ nhật ký Windows. Với ổ sau card SAS, DonO dùng lịch sử của CrystalDiskInfo nếu có.' },
+  { key: 'crystaldiskinfo', name: 'CrystalDiskInfo', en: 'CrystalDiskInfo',
+    short: 'Phần mềm đọc SMART phổ biến. Nó lưu lịch sử chỉ số trong thư mục Smart; DonO đọc lịch sử này để có số liệu cũ và số liệu cho ổ sau card SAS.',
+    long: 'Số liệu lấy từ CrystalDiskInfo là lần đọc gần nhất của nó, không phải lúc DonO chạy; dấu * đánh dấu những số này. CrystalDiskInfo không lưu giá trị thô của lỗi CRC (C7), nên ổ chỉ có số liệu từ CrystalDiskInfo sẽ không có cột lỗi CRC.' },
+  { key: 'nvme-log', name: 'NVMe health log', en: 'SMART / Health Information (log 02h)',
+    short: 'Bảng tình trạng chuẩn của ổ NVMe: nhiệt độ, phần trăm tuổi thọ đã dùng, dự phòng còn lại, lỗi toàn vẹn dữ liệu, số lần tắt đột ngột…' },
+  { key: 'history', name: 'Lịch sử số liệu', en: 'History',
+    short: 'Các lần đọc trước: của DonO (file %LOCALAPPDATA%\\DonO\\disks\\history.jsonl) và của CrystalDiskInfo. Cần ít nhất hai lần đọc mới biết bộ đếm có tăng hay không.' },
+  { key: 'system-log', name: 'Nhật ký Windows', en: 'System event log',
+    short: 'Nơi Windows ghi lỗi ổ đĩa và các lần khởi động, ngủ, tắt máy. Dung lượng có giới hạn nên thường chỉ giữ được vài tuần.',
+    long: 'DonO chỉ dựa vào mã sự kiện và các trường có cấu trúc, không dựa vào câu chữ, nên chạy được với Windows mọi ngôn ngữ. Lỗi xảy ra trước sự kiện cũ nhất còn trong nhật ký thì không xét được.' },
+  { key: 'period', name: 'Khoảng thời gian xét', en: 'Period',
+    short: 'Số ngày gần nhất DonO xét lỗi và bộ đếm (mặc định 30 ngày, đổi bằng tuỳ chọn --days).' },
+
+  { group: 'Chỉ số của ổ' },
+  { key: 'power-cycles', name: 'Số lần bật/tắt', en: 'Power cycle count',
+    short: 'Số lần ổ được cấp điện. Tăng 1 khi máy bật lên sau khi tắt hẳn hoặc thức dậy từ chế độ ngủ; khởi động lại (restart) thường không làm tăng.',
+    long: 'Nếu bộ đếm tăng nhiều hơn mọi lần máy khởi động (kể cả khởi động lại) và thức dậy, ổ đã bị mất điện rồi có điện lại trong lúc máy đang chạy (xem “Tự tắt bật”). Nếu chỉ tăng nhiều hơn số lần bật máy và thức dậy, xem “Có thể tự tắt bật”. SMART ID 0C; NVMe: Power Cycles.' },
+  { key: 'power-on-hours', name: 'Giờ chạy', en: 'Power-on hours',
+    short: 'Tổng số giờ ổ có điện, cộng dồn qua mọi lần bật từ khi xuất xưởng. Không phải tuổi của ổ: lúc máy tắt hay ngủ thì không tính.',
+    long: 'Báo cáo quy số giờ này ra năm (8.766 giờ = 365,25 ngày × 24 giờ) chỉ để dễ hình dung tổng thời gian ổ đã làm việc. Ví dụ ổ mua 5 năm trước, mỗi ngày bật 8 giờ, có khoảng 14.600 giờ, tức ≈ 1,7 năm cộng dồn.\n\nSSD và NVMe có thể đếm ít hơn thời gian máy chạy: chuẩn NVMe cho phép không tính lúc ổ nằm ở chế độ tiết kiệm điện, và Micron ghi rõ SSD SATA của họ chỉ đếm khi đường SATA đang hoạt động. Hãng khác thì đếm cả lúc tiết kiệm điện (Kingston ghi như vậy cho KC1000). Vì thế số giờ của SSD không dùng được để đoán tuổi máy; số lần bật/tắt so sánh được tốt hơn.\n\nSố giờ cao không phải là lỗi, nhưng ổ cứng cơ càng làm việc lâu thì khả năng hỏng càng tăng. SMART ID 09; NVMe: Power On Hours.' },
+  { key: 'temperature', name: 'Nhiệt độ', en: 'Temperature',
+    short: 'Nhiệt độ bên trong ổ. DonO cảnh báo ổ cứng cơ từ 55 °C (nguy hiểm từ 60 °C), SSD và NVMe từ 70 °C (nguy hiểm từ 80 °C).',
+    long: 'Ổ cứng cơ chạy bền nhất ở khoảng 25–45 °C. Nhiệt độ cao kéo dài làm ổ mau hỏng: kiểm tra quạt và luồng gió quanh ổ. SMART ID C2 (hoặc BE).' },
+  { key: 'reallocated', name: 'Sector đã thay thế', en: 'Reallocated sectors',
+    short: 'Số sector hỏng ổ đã thay bằng sector dự phòng. Con số tăng nghĩa là bề mặt đĩa đang xấu đi.',
+    long: 'Dữ liệu ở sector hỏng có thể đã mất trước khi được thay. Vài sector đứng yên nhiều năm thì có thể chấp nhận; con số tăng qua các lần đọc là dấu hiệu nên sao lưu và tính chuyện thay ổ. SMART ID 05.' },
+  { key: 'pending', name: 'Sector chờ thay thế', en: 'Current pending sectors',
+    short: 'Sector đọc không được, đang chờ ổ quyết định thay thế. Dữ liệu ở đó hiện không đọc được.',
+    long: 'Khi sector được ghi lại thành công, nó có thể trở về bình thường; nếu không, ổ chuyển nó sang “đã thay thế”. SMART ID C5.' },
+  { key: 'offline-uncorrectable', name: 'Sector hỏng không sửa được', en: 'Offline uncorrectable',
+    short: 'Số sector ổ tự kiểm tra thấy hỏng và không sửa được. SMART ID C6.' },
+  { key: 'reported-uncorrectable', name: 'Lỗi đọc không sửa được', en: 'Reported uncorrectable errors',
+    short: 'Số lần ổ phải trả về lỗi vì không sửa được dữ liệu đọc lên. SMART ID BB.' },
+  { key: 'crc-errors', name: 'Lỗi truyền dữ liệu (CRC)', en: 'UDMA CRC error count',
+    short: 'Lỗi khi truyền dữ liệu giữa ổ và bo mạch chủ hoặc card. Thường do cáp dữ liệu, đầu cắm hoặc card, không phải do mặt đĩa.',
+    long: 'Bộ đếm cộng dồn từ khi ổ xuất xưởng và không bao giờ giảm, nên một con số lớn có thể là lỗi từ lâu. DonO chỉ cảnh báo khi con số tăng giữa hai lần đọc. Khi nó tăng: cắm lại chắc chắn, thay cáp dữ liệu, thử cổng khác. SMART ID C7.' },
+  { key: 'power-off-retracts', name: 'Tắt nguồn đột ngột', en: 'Power-off retract count / Unsafe shutdowns',
+    short: 'Số lần ổ bị cắt điện mà không được báo trước. Ổ cứng cơ phải thu đầu đọc khẩn cấp; SSD và NVMe gọi là “unsafe shutdown”.',
+    long: 'Tăng khi máy mất điện, treo phải giữ nút nguồn, hoặc khi riêng ổ bị mất điện. DonO cảnh báo khi con số tăng nhiều hơn số lần cả máy tắt đột ngột.\n\nMỗi hãng đặt bộ đếm này ở một chỗ: thường là SMART C0; SSD Crucial/Micron, SandForce và WD dùng AE; Samsung dùng AE hoặc EB; NVMe: Unsafe Shutdowns. Ổ HGST/WD Ultrastar và Toshiba DT01 không có bộ đếm này: chúng ghi ở C0 đúng số lần nạp/thu đầu đọc (C1), nên DonO không xét. Ổ khác có C0 bằng đúng C1, hoặc lớn hơn số lần bật/tắt, cũng không được coi là mất điện. Bảng “Chỉ số SMART theo hãng và dòng ổ” ghi nguồn của từng dòng.' },
+  { key: 'nvme-percentage-used', name: 'Tuổi thọ đã dùng', en: 'Percentage used',
+    short: 'Phần trăm lượng ghi theo thiết kế của hãng đã dùng. 100 % là hết mức hãng bảo đảm; ổ có thể vẫn chạy nhưng nên thay.' },
+  { key: 'nvme-available-spare', name: 'Dự phòng còn lại', en: 'Available spare',
+    short: 'Phần trăm vùng nhớ dự phòng còn lại để thay khối hỏng. Xuống dưới ngưỡng thì ổ bật cảnh báo nghiêm trọng.' },
+  { key: 'nvme-media-errors', name: 'Lỗi toàn vẹn dữ liệu', en: 'Media and data integrity errors',
+    short: 'Số lần ổ NVMe phát hiện dữ liệu hỏng mà không khôi phục được. Cộng dồn từ trước tới nay.',
+    long: 'Con số đứng yên qua các lần đọc có thể là lỗi cũ; nếu nó tăng, ổ đang hỏng dần: sao lưu và tính chuyện thay ổ.' },
+  { key: 'nvme-error-log', name: 'Mục nhật ký lỗi', en: 'Error information log entries',
+    short: 'Số mục lỗi ổ NVMe ghi trong nhật ký riêng của nó. Gồm cả lỗi nhỏ như lệnh không hợp lệ, nên con số lớn chưa chắc là xấu.' },
+  { key: 'nvme-critical-warning', name: 'Cảnh báo nghiêm trọng của NVMe', en: 'Critical warning',
+    short: 'Các cờ ổ NVMe tự bật khi: dự phòng dưới ngưỡng, nhiệt độ vượt giới hạn, độ tin cậy giảm, hoặc ổ chuyển sang chỉ đọc. Sao lưu ngay.' },
+  { key: 'predicts-failure', name: 'Ổ tự báo sắp hỏng', en: 'SMART failure predicted',
+    short: 'Ổ tự đánh giá là sắp hỏng. Sao lưu dữ liệu ngay.' },
+
+  { group: 'Sự kiện và phát hiện' },
+  { key: 'disconnected', name: 'Mất kết nối', en: 'Disconnected',
+    short: 'Ổ biến mất khỏi Windows rồi xuất hiện lại trong lúc máy đang chạy. Dữ liệu đang ghi dở lúc đó có thể mất.',
+    long: 'Thường do dây nguồn, bộ chia nguồn, đầu cắm, cáp dữ liệu hoặc card điều khiển. Nguồn trong nhật ký: Partition/Diagnostic 1006 với 0 phân vùng, hoặc disk 157. Lần khởi động máy, ổ USB và ổ ảo không bị tính.\n\nKhông phải lần mất điện nào của ổ cũng thành mất kết nối: ổ mất điện rất ngắn thì Windows vẫn giữ ổ trong danh sách, chỉ thấy ổ “Không phản hồi” vài giây lúc đĩa quay lên lại. Ngược lại, mất kết nối mà bộ đếm bật/tắt không tăng là ổ vẫn có điện: nghi cáp dữ liệu, cổng cắm hoặc card điều khiển.' },
+  { key: 'power-cycled-alone', name: 'Tự tắt bật', en: 'Power cycles without a power-up of the machine',
+    short: 'Bộ đếm bật/tắt của ổ tăng nhiều hơn mọi lần máy khởi động (kể cả khởi động lại) và thức dậy: ổ đã mất điện rồi có điện lại trong lúc máy đang chạy.',
+    long: 'Cách tính: với mỗi khoảng giữa hai lần đọc bộ đếm, lấy mức tăng của bộ đếm trừ mọi lần máy khởi động hoặc thức dậy trong khoảng đó, kể cả lần khởi động lại. Phần dư là số lần ổ tự tắt bật, chắc chắn không do máy. Khởi động lại thường không cắt điện ổ, nhưng trên một số máy thì có, nên DonO vẫn trừ để không báo nhầm; phần tăng chỉ khớp với lần khởi động lại được báo riêng ở “Có thể tự tắt bật”.\n\nChỉ xét các khoảng bắt đầu trong khoảng thời gian xét và trong phạm vi nhật ký Windows, vì phải biết hết các lần máy bật. Cảnh báo khi dư từ 2 lần, nguy hiểm khi dư từ 4 lần.\n\nVí dụ: giữa hai lần đọc, bộ đếm tăng 17 trong khi máy chỉ khởi động hoặc thức dậy 6 lần, nên ổ đã tự tắt bật 11 lần. Nguyên nhân thường gặp: dây nguồn, bộ chia nguồn, đầu cắm lỏng, hoặc bộ nguồn yếu.\n\nBộ đếm chỉ cho biết số lần, không cho biết lúc nào: chấm đỏ trên biểu đồ nằm ở lần đọc, còn ổ mất điện vào lúc nào đó trong vùng tô đỏ trước nó. Lỗi của ổ trong nhật ký Windows trong vùng đó (tam giác phía trên) thường cho biết lúc ấy.\n\nLiên hệ với các sự kiện khác. Ổ mất điện đủ lâu để Windows thấy ổ biến mất thì có thêm “Mất kết nối”, thường kèm “Mất dữ liệu đang ghi”. Mất điện rất ngắn thì Windows chỉ thấy ổ “Không phản hồi” vài giây lúc đĩa quay lên lại, hoặc không ghi gì nếu lúc đó không đọc ghi. Bộ đếm “Tắt nguồn đột ngột” của ổ (nếu ổ có) cũng tăng theo. “Máy tắt đột ngột” là cả máy mất điện: mọi ổ cùng tăng bộ đếm và lần bật máy sau đó bù vào, nên không tính là tự tắt bật. Nhiều ổ cùng tự tắt bật trong cùng khoảng, hoặc máy cũng hay tắt đột ngột, thì nghi bộ nguồn hay dây nguồn chung; chỉ một ổ thì nghi dây, đầu cắm của ổ đó, hoặc chính ổ.' },
+  { key: 'power-cycled-at-restart', name: 'Có thể tự tắt bật', en: 'Power cycles only a restart explains',
+    short: 'Bộ đếm bật/tắt tăng nhiều hơn số lần máy bật sau khi tắt hẳn và thức dậy; phần dư chỉ khớp nếu ổ mất điện lúc máy khởi động lại.',
+    long: 'Thường khởi động lại không ngắt điện ổ, nên phần dư này có thể là ổ tự mất điện, đúng lúc trong khoảng đó có lần khởi động lại. Trên một số máy (do BIOS, card điều khiển hoặc hộp ổ USB) khởi động lại vẫn ngắt điện ổ; khi đó lần khởi động lại nào cũng làm bộ đếm tăng.\n\nDonO phân biệt ba trường hợp. Lần khởi động lại nào cũng làm bộ đếm tăng (từ 2 lần): máy này ngắt điện ổ khi khởi động lại, chỉ là thông tin. Có lần khởi động lại làm tăng, có lần không, và dư từ 2 lần: nên xem lại, vì cùng một máy thì khởi động lại phải giống nhau. Chỉ dư 1 lần: thông tin, chưa đủ để kết luận.\n\nLần khởi động lại nằm trong khoảng mà ổ đã chắc chắn tự tắt bật (xem “Tự tắt bật”) thì không xét, vì không biết lần đó có ngắt điện ổ hay không.\n\nVí dụ: giữa hai lần đọc, bộ đếm tăng 2; máy bật sau khi tắt 1 lần và khởi động lại 1 lần, nên 1 lần tăng chỉ khớp nếu lần khởi động lại đã ngắt điện ổ.' },
+  { key: 'machine-starts', name: 'Máy bật hoặc thức dậy', en: 'Power-up / resume',
+    short: 'Lần máy bật lên sau khi tắt hẳn (Kernel-General 12 không đi sau lệnh khởi động lại) hoặc thức dậy từ chế độ ngủ (Power-Troubleshooter 1). Mỗi lần như vậy bộ đếm bật/tắt của mọi ổ tăng 1.',
+    long: 'Lần khởi động sau khi máy tắt đột ngột (Kernel-Power 41, ghi ngay sau lần khởi động đó) luôn tính là bật máy, vì máy có thể đã mất điện.' },
+  { key: 'restart', name: 'Khởi động lại', en: 'Restart',
+    short: 'Windows tắt rồi tự khởi động lại mà nguồn máy vẫn bật: Kernel-Power 109 ghi hành động Reboot (mã 5) ngay trước lần khởi động (Kernel-General 12). Ổ thường vẫn có điện suốt lúc đó, nên bộ đếm bật/tắt không tăng.',
+    long: 'Trên một số máy, BIOS, card điều khiển hoặc hộp ổ USB vẫn ngắt điện ổ khi khởi động lại. Vì vậy DonO không coi lần tăng trùng với lần khởi động lại là lỗi chắc chắn mà báo riêng ở “Có thể tự tắt bật”. Bấm Restart, Windows Update khởi động lại hay lệnh shutdown /r đều là khởi động lại; tắt máy rồi bật (kể cả khi bật Fast Startup) là bật máy.' },
+  { key: 'data-lost', name: 'Mất dữ liệu đang ghi', en: 'Delayed write failed',
+    short: 'Windows giữ dữ liệu trong bộ nhớ để ghi xuống ổ nhưng ghi không được; phần dữ liệu đó đã mất.',
+    long: 'File đang được ghi lúc đó có thể bị hỏng hoặc thiếu nội dung, và NTFS không phát hiện được loại hỏng này. Kiểm tra lại các file đang làm việc vào thời điểm đó, so với bản sao nếu có. Nguồn: Ntfs 50, 141.' },
+  { key: 'io-errors', name: 'Lỗi đọc/ghi', en: 'I/O errors',
+    short: 'Tổng các sự kiện ổ không phản hồi, phải đọc/ghi lại, lỗi khi đọc/ghi, khối hỏng… mà Windows ghi trong nhật ký.' },
+  { key: 'not-ready', name: 'Không phản hồi', en: 'Device not ready',
+    short: 'Windows gửi lệnh nhưng ổ không trả lời, thường vì ổ vừa mất điện hoặc mất kết nối.',
+    long: 'Hàng nghìn sự kiện trong vài phút thường đi kèm một lần mất kết nối: Windows liên tục thử lại trong lúc ổ vắng mặt.\n\nỔ cứng cơ vừa có điện lại cần vài giây để đĩa quay đủ tốc độ, và trong lúc đó trả lời mọi lệnh là “chưa sẵn sàng”. Vì vậy vài chục sự kiện dồn trong một hai giây, không kèm mất kết nối, thường là dấu vết một lần ổ mất điện rất ngắn: bộ đếm bật/tắt của ổ tăng nhưng Windows không thấy ổ biến mất. Nguồn: disk 15.' },
+  { key: 'retried', name: 'Phải đọc/ghi lại', en: 'I/O retried',
+    short: 'Một lệnh đọc/ghi thất bại lần đầu và Windows phải thử lại. Thỉnh thoảng thì bình thường; nhiều lần liên tiếp cho thấy ổ hoặc đường truyền có vấn đề. Nguồn: disk 153.' },
+  { key: 'paging-error', name: 'Lỗi khi đọc/ghi', en: 'Paging error',
+    short: 'Lỗi khi đọc hoặc ghi dữ liệu của file đang mở hay bộ nhớ ảo. Nguồn: disk 51.' },
+  { key: 'bad-block', name: 'Gặp khối hỏng', en: 'Bad block',
+    short: 'Ổ báo một vùng trên đĩa không đọc được. Nguồn: disk 7.' },
+  { key: 'controller-error', name: 'Lỗi bộ điều khiển', en: 'Controller error',
+    short: 'Bộ điều khiển của ổ báo lỗi. Nguồn: disk 11.' },
+  { key: 'hardware-failure', name: 'Lỗi phần cứng', en: 'Hardware failure',
+    short: 'Lệnh đọc/ghi thất bại vì lỗi phần cứng của ổ. Nguồn: disk 154.' },
+  { key: 'filesystem-damaged', name: 'Lỗi cấu trúc thư mục', en: 'File system damage',
+    short: 'NTFS phát hiện cấu trúc file và thư mục bị hỏng, hoặc đã tự sửa. Thường là hậu quả của một lần mất điện khi đang ghi.',
+    long: 'Khi NTFS tự sửa, nó dọn các mục hỏng để thư mục nhất quán trở lại. Nếu một tên file trỏ tới dữ liệu không còn, tên đó bị xoá và file biến mất: tự sửa không khôi phục được nội dung đã mất. Nên chạy chkdsk sau khi đã xử lý xong nguồn điện và cáp. Nguồn: Ntfs 55, 130, 131, 137; Microsoft-Windows-Ntfs 55, 140.' },
+  { key: 'controller-resets', name: 'Card điều khiển ổ phải reset', en: 'Controller reset',
+    short: 'Card hoặc cổng điều khiển ổ phải khởi động lại kết nối vì có ổ không phản hồi. Mọi ổ trên card đó bị gián đoạn một lúc.',
+    long: 'Nguồn: sự kiện 129 của driver điều khiển (ví dụ LSI_SAS3i của card SAS, storahci của cổng SATA trên bo mạch chủ).' },
+  { key: 'unexpected-shutdowns', name: 'Máy tắt đột ngột', en: 'Unexpected shutdown',
+    short: 'Lần chạy trước của Windows kết thúc mà không tắt máy đúng cách: mất điện, treo máy, hoặc giữ nút nguồn. Nguồn: Kernel-Power 41.' },
+  { key: 'unknown-disk', name: 'Lỗi trên ổ không còn trong máy', en: 'Errors on an unknown disk',
+    short: 'Lỗi được ghi theo số ổ, mà hiện không còn ổ nào mang số đó: thường là ổ đã tháo ra, hoặc ổ USB.' },
+];
+
+/* SMART attributes: what each means comes from DonO's dataset by vendor and family (smart-attributes.json in DonO.Core).
+   Each attribute of a disk carries its entry (info); the whole dataset is in data.smartCatalog, for the glossary. */
+const STATUS = {
+  Vendor: { text: 'hãng công bố', long: 'Hãng công bố trong tài liệu kỹ thuật.' },
+  Observed: { text: 'đo trên ổ thật', long: 'Thấy được trên ổ thật cùng dòng; hãng không công bố.' },
+  Common: { text: 'nghĩa chung', long: 'Nghĩa chung theo smartmontools và Wikipedia; hãng không công bố riêng cho dòng ổ này.' },
+  Unverified: { text: 'cần chú ý', warn: true, long: 'Chưa phải dữ liệu chuẩn: suy luận, chỉ có một nguồn, hoặc hãng không công bố. Cần tham khảo thêm tài liệu của hãng.' },
+  Unknown: { text: 'chưa có trong dữ liệu', warn: true, long: 'Chưa có trong bộ dữ liệu của DonO: ý nghĩa tuỳ hãng, cần tham khảo tài liệu của hãng.' },
+};
+const SOURCES = Object.fromEntries((data.smartCatalog?.sources ?? []).map(s => [s.key, s]));
+const sourceList = keys => (keys ?? []).map(k => SOURCES[k]?.title ?? k).join('; ');
+const statusChip = status => STATUS[status]?.warn ? el('span', { className: 'chip warn', title: STATUS[status].long }, STATUS[status].text) : null;
+
+/* Windows events, by the kind DonO gives them. */
+const KIND = {
+  SurpriseRemoval: { name: 'Mất kết nối', term: 'disconnected', critical: true },
+  DelayedWriteFailed: { name: 'Mất dữ liệu đang ghi', term: 'data-lost', critical: true },
+  BadBlock: { name: 'Gặp khối hỏng', term: 'bad-block', critical: true },
+  HardwareFailure: { name: 'Lỗi phần cứng', term: 'hardware-failure', critical: true },
+  NotReady: { name: 'Không phản hồi', term: 'not-ready' },
+  PagingError: { name: 'Lỗi khi đọc/ghi', term: 'paging-error' },
+  Retried: { name: 'Phải đọc/ghi lại', term: 'retried' },
+  ControllerError: { name: 'Lỗi bộ điều khiển', term: 'controller-error' },
+  FileSystemDamaged: { name: 'Lỗi cấu trúc thư mục', term: 'filesystem-damaged' },
+  ControllerReset: { name: 'Card điều khiển reset', term: 'controller-resets' },
+  UnexpectedShutdown: { name: 'Máy tắt đột ngột', term: 'unexpected-shutdowns', critical: true },
+};
+/* Kinds in a fixed order; one this page does not know yet still shows, under its own name, after them. */
+const kindInfo = k => KIND[k] ?? { name: k };
+const kindsIn = present => [...Object.keys(KIND).filter(k => present.has(k)), ...[...present].filter(k => !KIND[k]).sort()];
+const POWER = {
+  Boot: { name: 'Bật máy', term: 'machine-starts', color: 'var(--ev-boot)', shape: 'up' },
+  Restart: { name: 'Khởi động lại', term: 'restart', color: 'var(--ev-boot)', shape: 'up-open' },
+  Resume: { name: 'Thức dậy', term: 'machine-starts', color: 'var(--ev-resume)', shape: 'circle' },
+  Sleep: { name: 'Ngủ', color: 'var(--ev-sleep)', shape: 'diamond' },
+  Shutdown: { name: 'Tắt máy', color: 'var(--ink)', shape: 'square' },
+  UnexpectedShutdown: { name: 'Tắt đột ngột', term: 'unexpected-shutdowns', color: 'var(--critical)', shape: 'cross', bad: true },
+};
+const powerInfo = k => POWER[k] ?? { name: k, color: 'var(--ink-2)', shape: 'circle' };
+const LEVEL = {
+  Critical: { cls: 'bad', icon: '✖', text: 'Nguy hiểm', term: 'level-critical', rank: 2 },
+  Warning: { cls: 'warn', icon: '!', text: 'Nên xem lại', term: 'level-warning', rank: 1 },
+  Good: { cls: 'good', icon: '✓', text: 'Tốt', term: 'level-good', rank: 0 },
+  Info: { cls: 'info', icon: 'i', text: 'Thông tin', term: 'severity-info', rank: 0 },
+};
+
+/* ---------- Helpers. Device names, serials and labels only ever reach the page as text nodes. ---------- */
+function el(tag, props, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else if (key in node && typeof value !== 'string') node[key] = value;
+    else if (key === 'className') node.className = value;
+    else node.setAttribute(key, value);
+  }
+  node.append(...children.flat(9).filter(c => c !== null && c !== undefined && c !== false));
+  return node;
+}
+const SVGNS = 'http://www.w3.org/2000/svg';
+function sv(tag, attrs, ...children) {
+  const node = document.createElementNS(SVGNS, tag);
+  for (const [key, value] of Object.entries(attrs || {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value);
+  }
+  node.append(...children.flat(9).filter(c => c !== null && c !== undefined && c !== false));
+  return node;
+}
+const nf = new Intl.NumberFormat('vi-VN');
+const num = n => n === null || n === undefined ? '–' : nf.format(n);
+const dec = (n, digits) => n.toLocaleString('vi-VN', { maximumFractionDigits: digits });
+const pad = n => String(n).padStart(2, '0');
+const time = s => s ? new Date(String(s).replace(/(\.\d{3})\d+/, '$1')) : null;
+const fmtTime = d => d ? `${pad(d.getHours())}:${pad(d.getMinutes())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}` : '?';
+const fmtDate = d => d ? `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}` : '?';
+const dayLabel = key => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
+const dayLong = key => `${key.slice(8, 10)}/${key.slice(5, 7)}/${key.slice(0, 4)}`;
+const years = hours => dec(hours / 8766, 1);
+function size(bytes) {
+  if (!bytes || bytes <= 0) return '–';
+  return bytes >= 1e12 ? dec(bytes / 1e12, 1) + ' TB' : dec(bytes / 1e9, bytes < 1e10 ? 1 : 0) + ' GB';
+}
+function dayRange(from, to) {
+  const utc = k => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10));
+  const days = [];
+  for (let t = utc(from); t <= utc(to); t += 86400000) {
+    const d = new Date(t);
+    days.push(`${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`);
+  }
+  return days;
+}
+const localDay = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+const TERMS = Object.fromEntries(GLOSSARY.filter(g => g.key).map(g => [g.key, g]));
+function term(key, text) {
+  const entry = TERMS[key];
+  if (!entry) return text;
+  return el('a', { className: 'term', href: '#g-' + key, 'data-term': key }, text ?? entry.name);
+}
+const smartTips = [];
+const smartTerm = (info, text) => {
+  smartTips.push(info);
+  return el('a', { className: 'term', href: '#smart-' + hex(info.id), 'data-smart': smartTips.length - 1 }, text ?? info.name);
+};
+const hex = id => id.toString(16).toUpperCase().padStart(2, '0');
+function badge(level, text, big) {
+  const l = LEVEL[level] || LEVEL.Info;
+  return el('span', { className: 'badge ' + l.cls + (big ? ' big' : ''), 'data-icon': l.icon }, text ?? term(l.term, l.text));
+}
+const icon = level => { const l = LEVEL[level] || LEVEL.Info; return el('span', { className: 'ico ' + l.cls, 'aria-hidden': 'true' }, l.icon); };
+const worse = (a, b) => (LEVEL[a]?.rank ?? -1) >= (LEVEL[b]?.rank ?? -1) ? a : b;
+
+/* One way to name a disk everywhere on the page: "model – serial", then the partitions on it. Letters move between
+   boots and serials never do, so the serial is what tells two identical disks apart. */
+const letters = d => d.volumes.map(v => v.letter).join(' ');
+const diskName = d => [d.model || `Ổ số ${d.number}`, d.serial].filter(Boolean).join(' – ');
+const diskLabel = d => el('span', { className: 'dname' }, el('b', {}, diskName(d)), d.volumes.length ? el('span', { className: 'parts' }, ' · ', letters(d)) : null);
+const shorten = (text, max) => text.length > max ? text.slice(0, max - 1) + '…' : text;
+const measure = (() => {
+  const context = document.createElement('canvas').getContext('2d');
+  return (text, font = '12px "Segoe UI", system-ui, sans-serif') => { context.font = font; return context.measureText(text).width; };
+})();
+function kindTerm(d) {
+  switch (d.kind) {
+    case 'HardDisk': return term('hdd', 'HDD');
+    case 'Ssd': return term('ssd', 'SSD');
+    case 'Nvme': return term('nvme', 'NVMe');
+    case 'Virtual': return term('virtual', 'Ổ ảo');
+    default: return 'Không rõ';
+  }
+}
+function busTerm(d) {
+  switch (d.bus) {
+    case 'Sas': return term('bus-sas', 'card SAS');
+    case 'Raid': return term('bus-other', 'card RAID');
+    case 'Sata': return term('bus-sata', 'SATA');
+    case 'Nvme': return term('nvme', 'PCIe');
+    case 'Usb': return term('bus-other', 'USB');
+    case 'FileBackedVirtual': case 'Virtual': return term('virtual', 'file ảo');
+    default: return term('bus-other', d.bus);
+  }
+}
+const findings = (d, ...codes) => d.findings.filter(f => codes.includes(f.code));
+const counters = d => d.latest?.counters || {};
+const fromCdi = d => d.latest?.source === 'crystaldiskinfo';
+const star = d => fromCdi(d) ? el('a', { className: 'term star', href: '#g-crystaldiskinfo', 'data-term': 'crystaldiskinfo', 'aria-label': 'số liệu từ CrystalDiskInfo' }, '*') : null;
+
+/* ---------- Tooltip: one floating box for terms and chart marks. ---------- */
+const tip = document.getElementById('tip');
+let tipOwner = null;
+function showTip(owner, content, x, y) {
+  tipOwner = owner;
+  tip.replaceChildren(...[content].flat(9).filter(c => c !== null && c !== undefined && c !== false));
+  tip.hidden = false;
+  // Measured at the left edge first, so a tip near the right edge is not squeezed before it is moved.
+  tip.style.left = '0px';
+  tip.style.top = '0px';
+  const r = tip.getBoundingClientRect();
+  const left = Math.min(Math.max(8, x + 14), window.innerWidth - r.width - 8);
+  const top = y + 18 + r.height > window.innerHeight ? Math.max(8, y - r.height - 12) : y + 18;
+  tip.style.left = left + 'px';
+  tip.style.top = top + 'px';
+}
+function hideTip(owner) { if (!owner || owner === tipOwner) { tip.hidden = true; tipOwner = null; } }
+function termTip(a) {
+  const key = a.dataset.term;
+  if (key) {
+    const entry = TERMS[key];
+    return [el('div', { className: 't-head' }, entry.name, entry.en && entry.en !== entry.name ? el('span', { className: 'muted' }, ' · ' + entry.en) : null),
+      el('div', {}, entry.short), entry.long ? el('div', { className: 't-more' }, 'Bấm để đọc giải thích đầy đủ') : null];
+  }
+  const info = smartTips[+a.dataset.smart];
+  const st = STATUS[info.status] ?? STATUS.Unknown;
+  return [el('div', { className: 't-head' }, `SMART ${hex(info.id)}: ${info.name}`),
+    el('div', {}, info.text ?? TERMS[info.term]?.short ?? st.long),
+    info.note ? el('div', { className: 't-note' }, info.note) : null,
+    el('div', { className: 't-src' }, `Mức tin cậy: ${st.text}`, info.sources?.length ? ` · nguồn: ${sourceList(info.sources)}` : '')];
+}
+document.addEventListener('pointerover', e => {
+  const a = e.target.closest('.term');
+  if (a) { const r = a.getBoundingClientRect(); showTip(a, termTip(a), r.left, r.bottom - 14); }
+});
+document.addEventListener('pointerout', e => { const a = e.target.closest('.term'); if (a && !a.contains(e.relatedTarget)) hideTip(a); });
+document.addEventListener('focusin', e => {
+  const a = e.target.closest('.term');
+  if (a) { const r = a.getBoundingClientRect(); showTip(a, termTip(a), r.left, r.bottom - 14); }
+});
+document.addEventListener('focusout', e => { const a = e.target.closest('.term'); if (a) hideTip(a); });
+window.addEventListener('scroll', () => hideTip(), { passive: true });
+const tipRow = (value, label, keyClass) => el('div', { className: 't-row' },
+  el('span', {}, keyClass !== undefined ? el('i', { className: 't-key ' + keyClass }) : null, label), el('b', {}, value));
+
+/* ---------- Charts: drawn at the width of their box, again when the window is resized. ---------- */
+const charts = [];
+function chartBox(title, subtitle, legend, draw, table) {
+  const plot = el('div', { className: 'plot' });
+  const fig = el('figure', { className: 'chart' },
+    el('figcaption', {}, el('b', {}, title), subtitle ? el('div', { className: 'muted' }, subtitle) : null),
+    legend ? el('div', { className: 'legend' }, legend) : null,
+    plot,
+    table ? el('details', { className: 'table-view' }, el('summary', {}, 'Xem dạng bảng'), el('div', { className: 'scroll' }, table)) : null);
+  charts.push({ plot, draw });
+  return fig;
+}
+function drawCharts() {
+  // Charts of a disk no longer shown are dropped; a chart inside a closed fold has no width yet and waits for it to open.
+  for (let i = charts.length - 1; i >= 0; i--) if (!charts[i].plot.isConnected) charts.splice(i, 1);
+  for (const c of charts) {
+    if (!c.plot.clientWidth) continue;
+    const width = Math.max(320, c.plot.clientWidth);
+    if (c.width === width) continue;
+    c.width = width;
+    c.plot.replaceChildren(c.draw(width));
+  }
+}
+let resizeTimer;
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawCharts, 150); });
+
+function niceTicks(min, max, count) {
+  if (max <= min) { max = min + 1; }
+  // Every value drawn is a count, so ticks never fall between two whole numbers.
+  const raw = Math.max(1, (max - min) / count);
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const lo = Math.floor(min / step) * step, hi = Math.max(lo + step, Math.ceil(max / step) * step);
+  const ticks = [];
+  for (let v = lo; v <= hi + step * 0.001; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
+  return { ticks, lo, hi };
+}
+function timeTicks(t0, t1, width) {
+  const day = 86400000;
+  const span = t1 - t0;
+  const hour = 3600000;
+  const steps = [3 * hour, 6 * hour, 12 * hour, day, 2 * day, 7 * day, 14 * day, 30 * day, 91 * day, 182 * day, 365 * day];
+  const step = steps.find(s => width * s / span >= (s < day ? 84 : 64)) || 365 * day;
+  const ticks = [];
+  const start = new Date(t0);
+  if (step < day) {
+    // Hours, on a whole multiple of the step; the day is written at midnight and on the first tick.
+    const d = new Date(t0);
+    d.setMinutes(0, 0, 0);
+    d.setHours(Math.ceil((d.getHours() + (d.getTime() < t0 ? 1 : 0)) / (step / hour)) * (step / hour));
+    for (let first = true; d.getTime() <= t1; d.setTime(d.getTime() + step), first = false) {
+      ticks.push({ t: d.getTime(), label: d.getHours() === 0 || first ? `${pad(d.getHours())}h ${pad(d.getDate())}/${pad(d.getMonth() + 1)}` : `${pad(d.getHours())}h` });
+    }
+  } else if (step < 30 * day) {
+    start.setHours(0, 0, 0, 0);
+    if (start.getTime() < t0) start.setDate(start.getDate() + 1);
+    for (let d = start; d.getTime() <= t1; d = new Date(d.getTime() + step)) ticks.push({ t: d.getTime(), label: `${pad(d.getDate())}/${pad(d.getMonth() + 1)}` });
+  } else {
+    const months = Math.round(step / (30 * day));
+    const d = new Date(start.getFullYear(), start.getMonth() + 1, 1);
+    for (; d.getTime() <= t1; d.setMonth(d.getMonth() + months)) ticks.push({ t: d.getTime(), label: `${pad(d.getMonth() + 1)}/${d.getFullYear()}` });
+  }
+  return ticks;
+}
+
+/* A step line of one counter over time. points: [{t, v, tip()}]; marks: points to flag; ticks: times drawn at the bottom. */
+function stepChart(width, { points, t0, t1, ticks = [], softTicks = [], spans = [], marks = [], flagged = () => false, warned = () => false, flagLabel, tipFor, dot = () => true }) {
+  const m = { l: 56, r: 20, t: 22, b: 30 };
+  const h = 220;
+  const pw = width - m.l - m.r, ph = h - m.t - m.b;
+  const values = points.map(p => p.v);
+  const y = niceTicks(Math.min(...values), Math.max(...values), 4);
+  const X = t => m.l + (Math.min(Math.max(t, t0), t1) - t0) / (t1 - t0) * pw;
+  const Y = v => m.t + ph - (v - y.lo) / (y.hi - y.lo || 1) * ph;
+  const root = sv('svg', { width, height: h, viewBox: `0 0 ${width} ${h}`, role: 'img' });
+  for (const v of y.ticks) root.append(sv('line', { class: 'grid', x1: m.l, x2: width - m.r, y1: Y(v), y2: Y(v) }), sv('text', { x: m.l - 8, y: Y(v) + 4, 'text-anchor': 'end' }, num(v)));
+  // Intervals the counter cannot place more precisely: behind everything else.
+  for (const s of spans) if (s.to > t0 && s.from < t1) root.append(sv('rect', { class: 'span' + (s.warn ? ' warn' : ''), x: X(s.from), y: m.t, width: Math.max(2, X(s.to) - X(s.from)), height: ph }));
+  root.append(sv('line', { class: 'axis', x1: m.l, x2: width - m.r, y1: m.t + ph, y2: m.t + ph }));
+  for (const tk of timeTicks(t0, t1, pw)) root.append(sv('text', { x: X(tk.t), y: h - 10, 'text-anchor': 'middle' }, tk.label));
+  for (const t of marks) if (t >= t0 && t <= t1) root.append(sv('path', { class: 'ev', d: `M${X(t) - 5},${m.t}h10l-5,8Z` }));
+  // Full height, so each rise of the counter can be matched to the power-up under it.
+  for (const t of ticks) if (t >= t0 && t <= t1) root.append(sv('line', { class: 'boot', x1: X(t), x2: X(t), y1: m.t, y2: m.t + ph }));
+  for (const t of softTicks) if (t >= t0 && t <= t1) root.append(sv('line', { class: 'boot restart', x1: X(t), x2: X(t), y1: m.t, y2: m.t + ph }));
+  let d = '';
+  points.forEach((p, i) => { d += i === 0 ? `M${X(p.t)},${Y(p.v)}` : `H${X(p.t)}V${Y(p.v)}`; });
+  const last = points[points.length - 1];
+  if (last.t < t1) d += `H${X(t1)}`;
+  root.append(sv('path', { class: 'area', d: d + `V${m.t + ph}H${X(points[0].t)}Z` }), sv('path', { class: 'series', d }));
+  const labels = [];
+  points.forEach(p => {
+    if (p.t < t0) return;
+    const bad = flagged(p), warn = !bad && warned(p);
+    if (!bad && !warn && !dot(p)) return;
+    root.append(sv('circle', { class: 'pt' + (bad ? ' bad' : warn ? ' warn' : ''), cx: X(p.t), cy: Y(p.v), r: bad || warn ? 5 : 4 }));
+    if ((bad || warn) && flagLabel) labels.push(p);
+  });
+  // Direct labels on flagged points, skipping one that would overlap a neighbour; the tooltip and the table still have it.
+  const placed = [];
+  for (const p of labels) {
+    const x = X(p.t), y = Math.max(m.t + 10, Y(p.v) - 10);
+    if (placed.some(q => Math.abs(q.x - x) < 26 && Math.abs(q.y - y) < 14)) continue;
+    placed.push({ x, y });
+    root.append(sv('text', { class: 'lbl', x: x - 6, y, 'text-anchor': 'end' }, flagLabel(p)));
+  }
+  const cross = sv('line', { class: 'cross', y1: m.t, y2: m.t + ph, visibility: 'hidden' });
+  root.append(cross);
+  const hit = sv('rect', { class: 'hit', x: m.l, y: m.t, width: pw, height: ph });
+  const visible = points.filter(p => p.t >= t0);
+  hit.addEventListener('pointermove', e => {
+    const box = root.getBoundingClientRect();
+    const px = e.clientX - box.left;
+    let best = visible[0];
+    for (const p of visible) if (Math.abs(X(p.t) - px) < Math.abs(X(best.t) - px)) best = p;
+    if (!best) return;
+    cross.setAttribute('x1', X(best.t)); cross.setAttribute('x2', X(best.t)); cross.setAttribute('visibility', 'visible');
+    showTip(hit, tipFor(best), e.clientX, e.clientY);
+  });
+  hit.addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); hideTip(hit); });
+  root.append(hit);
+  return root;
+}
+
+/* Days × rows of counts. rows: [{label, title?, cells: {day: {total, kinds: {kind: n}}}}].
+   The colour scale is built from each chart's own data: a machine whose worst day has 3 errors and one whose worst day
+   has 8.000 both get the whole ramp, pale (few) to deep (many). Step limits grow by about the same factor each time,
+   so one very bad day does not push every other day into the palest step. */
+function heatScale(rows) {
+  let max = 0;
+  for (const row of rows) for (const c of Object.values(row.cells)) max = Math.max(max, c.total);
+  const steps = 5;
+  let tops;
+  if (max <= steps) tops = Array.from({ length: max }, (_, i) => i + 1);
+  else {
+    const nice = x => { if (x < 10) return Math.round(x); const p = Math.pow(10, Math.floor(Math.log10(x))); return Math.round(x / p * 2) / 2 * p; };
+    tops = [];
+    for (let k = 1; k < steps; k++) { const t = nice(Math.pow(max, k / steps)); if (t > (tops.at(-1) ?? 0) && t < max) tops.push(t); }
+    tops.push(max);
+  }
+  const bins = tops.map((top, i) => {
+    const lo = i === 0 ? 1 : tops[i - 1] + 1;
+    const step = tops.length === 1 ? 3 : 1 + Math.round(i * (steps - 1) / (tops.length - 1));
+    return { hi: top, label: lo === top ? num(top) : `${num(lo)}–${num(top)}`, color: `var(--seq-${step})` };
+  });
+  return { max, bins, color: n => (bins.find(b => n <= b.hi) ?? bins.at(-1)).color };
+}
+function heatLegend(scale) {
+  if (!scale.max) return [el('span', {}, 'Không có sự kiện lỗi nào trong khoảng xét.')];
+  return [el('span', {}, 'Số sự kiện trong ngày, ít → nhiều:'),
+    ...scale.bins.map(b => el('span', {}, el('i', { className: 'key-sq', style: 'background:' + b.color }), b.label)),
+    el('span', {}, el('i', { className: 'key-dot bad' }), 'có mất kết nối, mất dữ liệu hoặc tắt đột ngột')];
+}
+function heatmap(width, rows, days, scale) {
+  const labelWidth = Math.min(Math.max(40, ...rows.map(r => measure(r.label))) + 18, Math.max(140, width * 0.4));
+  const fit = text => { let t = text; while (t.length > 4 && measure(t) > labelWidth - 18) t = t.slice(0, -2) + '…'; return t; };
+  const m = { l: labelWidth, r: 8, t: 6, b: 26 };
+  const cw = Math.max(9, (width - m.l - m.r) / days.length);
+  const rh = 24;
+  const w = m.l + m.r + cw * days.length;
+  const h = m.t + m.b + rh * rows.length;
+  const root = sv('svg', { width: w, height: h, viewBox: `0 0 ${w} ${h}`, role: 'img' });
+  const every = Math.max(1, Math.ceil(44 / cw));
+  days.forEach((day, i) => {
+    if (i % every === 0 || i === days.length - 1 && (days.length - 1) % every > every / 2) root.append(sv('text', { x: m.l + cw * i + cw / 2, y: h - 8, 'text-anchor': 'middle' }, dayLabel(day)));
+  });
+  rows.forEach((row, r) => {
+    const y = m.t + r * rh;
+    root.append(sv('text', { class: 'rowlbl', x: m.l - 10, y: y + rh / 2 + 4, 'text-anchor': 'end' }, sv('title', {}, row.title ?? row.label), fit(row.label)));
+    days.forEach((day, i) => {
+      const c = row.cells[day];
+      const x = m.l + cw * i;
+      const rect = sv('rect', { class: 'cell', x: x + 1, y: y + 2, width: cw - 2, height: rh - 4, fill: c ? scale.color(c.total) : 'var(--empty)' });
+      root.append(rect);
+      if (c && Object.keys(c.kinds).some(k => KIND[k]?.critical)) root.append(sv('circle', { cx: x + cw / 2, cy: y + rh / 2, r: 3.5, fill: 'var(--critical)', stroke: 'var(--surface)', 'stroke-width': 1.5, 'pointer-events': 'none' }));
+      rect.addEventListener('pointermove', e => {
+        const content = [el('div', { className: 't-head' }, `${row.title ?? row.label} · ${dayLong(day)}`)];
+        if (!c) content.push(el('div', { className: 'muted' }, 'Không có sự kiện'));
+        else kindsIn(new Set(Object.keys(c.kinds))).forEach(k => content.push(tipRow(num(c.kinds[k]), kindInfo(k).name, kindInfo(k).critical ? 'bad' : '')));
+        showTip(rect, content, e.clientX, e.clientY);
+      });
+      rect.addEventListener('pointerleave', () => hideTip(rect));
+    });
+  });
+  return root;
+}
+function cellsOf(daily, extra) {
+  const cells = {};
+  for (const e of daily) {
+    const c = cells[e.day] ??= { total: 0, kinds: {} };
+    c.total += e.count; c.kinds[e.kind] = (c.kinds[e.kind] || 0) + e.count;
+  }
+  for (const [day, kind] of extra || []) {
+    const c = cells[day] ??= { total: 0, kinds: {} };
+    c.total += 1; c.kinds[kind] = (c.kinds[kind] || 0) + 1;
+  }
+  return cells;
+}
+function heatTable(rows, days) {
+  const body = [];
+  for (const day of days) for (const row of rows) {
+    const c = row.cells[day];
+    if (!c) continue;
+    for (const k of kindsIn(new Set(Object.keys(c.kinds)))) body.push(el('tr', { className: kindInfo(k).critical ? 'bad' : null },
+      el('td', {}, dayLong(day)), el('td', {}, row.title ?? row.label), el('td', {}, kindInfo(k).name), el('td', { className: 'num' }, num(c.kinds[k]))));
+  }
+  return el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Ngày'), el('th', {}, 'Ổ / nguồn'), el('th', {}, 'Sự kiện'), el('th', { className: 'num' }, 'Số lần'))),
+    el('tbody', {}, body.length ? body : el('tr', {}, el('td', { colspan: 4, className: 'muted' }, 'Không có sự kiện nào.'))));
+}
+
+/* ---------- The page ---------- */
+const now = time(data.now), since = time(data.since);
+const days = dayRange(data.since.slice(0, 10), data.now.slice(0, 10));
+const periodDays = Math.round((now - since) / 86400000);
+const disks = data.disks;
+const physical = disks.filter(d => d.kind !== 'Virtual');
+const byLevel = [...disks].sort((a, b) => LEVEL[b.level].rank - LEVEL[a.level].rank || a.number - b.number);
+const worst = disks.reduce((w, d) => worse(d.level, w), 'Good');
+const powerEvents = data.machine.powerEvents.map(p => ({ ...p, at: time(p.time) }));
+/* Power-ups raise every disk's power-cycle counter; restarts usually do not. */
+const powerUps = powerEvents.filter(p => p.kind === 'Boot' || p.kind === 'Resume').map(p => p.at.getTime());
+const restartTimes = powerEvents.filter(p => p.kind === 'Restart').map(p => p.at.getTime());
+const cuts = powerEvents.filter(p => p.kind === 'UnexpectedShutdown');
+const worstOf = list => list.reduce((w, f) => worse(f.severity, w), list.length ? 'Info' : null);
+
+/* Called at the end of the script, once every function below is defined. */
+function render() {
+  document.getElementById('subtitle').append(
+    `Đọc lúc ${fmtTime(now)} · xét `, term('period', `${periodDays} ngày gần nhất`), ` (${fmtDate(since)} – ${fmtDate(now)}) · `,
+    data.elevated ? term('elevated', 'có quyền quản trị') : term('elevated', 'không có quyền quản trị'),
+    ...(data.selection ? [` · chỉ các ổ đã chọn: ${data.selection}`] : []),
+    ...(data.systemLogStart ? [' · ', term('system-log', 'nhật ký Windows'), ` từ ${fmtDate(time(data.systemLogStart))}`] : []));
+
+  const toc = document.getElementById('toc');
+  toc.append(el('a', { href: '#overview' }, 'Tổng quan'),
+    el('a', { href: '#disk' }, el('i', { className: 'dot ' + LEVEL[worst].cls }), 'Chi tiết ổ'),
+    el('a', { href: '#machine' }, 'Toàn máy'), el('a', { href: '#glossary' }, 'Giải thích thuật ngữ'));
+
+  document.getElementById('main').append(overview(), diskDetails(), machineSection(), glossarySection());
+  document.getElementById('footer').append(
+    'Dọn Ổ chỉ đọc thông tin thiết bị, SMART và nhật ký của Windows; không đọc hay ghi dữ liệu trên ổ. ',
+    'Mọi câu cảnh báo do chương trình sinh ra từ số liệu, theo các quy tắc ở docs/disks/DISK-HEALTH.md và bảng "Các loại cảnh báo DonO kiểm tra" ở phần giải thích thuật ngữ.');
+  showDisk(byLevel[0]?.number);
+  route();
+  drawCharts();
+
+  // Highlights the part of the page being read in the table of contents.
+  const links = [...toc.querySelectorAll('a')];
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) links.forEach(a => a.classList.toggle('current', a.getAttribute('href') === '#' + entry.target.id));
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  document.querySelectorAll('section.part').forEach(s => observer.observe(s));
+}
+
+/* Links inside the page. #disk-N picks that disk in the drop-down list; #g-… and #smart-… open the folded glossary at
+   that entry. A link to where the page already is fires no hashchange, so a click on it routes too. */
+function route() {
+  const hash = decodeURIComponent(location.hash);
+  const disk = /^#disk-(\d+)$/.exec(hash);
+  if (disk) {
+    showDisk(+disk[1]);
+    document.getElementById('disk').scrollIntoView();
+    return;
+  }
+  if (/^#(g-|smart-|rule-|glossary$)/.test(hash)) {
+    const target = document.getElementById(hash.slice(1));
+    if (!target) return;
+    for (let node = target; node; node = node.parentElement) if (node.tagName === 'DETAILS') node.open = true;
+    if (target.tagName === 'SECTION') target.querySelector('details').open = true;
+    target.scrollIntoView({ block: target.tagName === 'SECTION' ? 'start' : 'center' });
+  }
+}
+window.addEventListener('hashchange', route);
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#"]');
+  if (a && a.getAttribute('href') === location.hash) setTimeout(route);
+});
+/* A chart inside a fold that was closed has no width yet: draw it when the fold opens. */
+document.addEventListener('toggle', e => { if (e.target.open) drawCharts(); }, true);
+
+/* A heading that folds its content away. Its colour, icon and word follow the worst level inside, if one is given. */
+function fold(title, content, { level = null, count = null, open = true, cls = '', id = null } = {}) {
+  const l = level ? LEVEL[level] : null;
+  return el('details', { className: 'fold ' + cls, open, id },
+    el('summary', { className: l ? l.cls : '' }, l && level !== 'Good' ? icon(level) : null, title,
+      l && level !== 'Good' && level !== 'Info' ? el('span', { className: 'count' }, '· ' + l.text) : null,
+      count != null ? el('span', { className: 'count' }, '· ' + count) : null),
+    content);
+}
+
+/* Partitions of one disk. Each bar is as long as the partition's share of the disk, so sizes compare at a glance;
+   the filled part is what is used. */
+function sizePair(free, total) {
+  const tb = total >= 1e13;
+  const unit = tb ? 1e12 : 1e9;
+  const fmt = v => dec(v / unit, tb ? 1 : v / unit < 10 ? 1 : 0);
+  return `${fmt(free)} / ${fmt(total)} ${tb ? 'TB' : 'GB'}`;
+}
+function volumeBars(d) {
+  const disk = Math.max(d.sizeBytes || 0, d.volumes.reduce((s, v) => s + v.totalBytes, 0)) || 1;
+  return el('div', { className: 'vols' }, d.volumes.map(v => {
+    const used = v.totalBytes > 0 ? 1 - v.freeBytes / v.totalBytes : 0;
+    const share = Math.min(100, Math.max(2, v.totalBytes / disk * 100));
+    return el('div', { className: 'vol', title: `${v.letter} ${v.label || ''}: ${size(v.totalBytes)} (${dec(v.totalBytes / disk * 100, 0)} % ổ), đã dùng ${dec(used * 100, 0)} %` },
+      el('div', { className: 'vol-head' }, el('span', {}, el('b', {}, v.letter), v.label ? ' ' + v.label : ''), el('span', { className: 'free' }, 'còn ' + sizePair(v.freeBytes, v.totalBytes))),
+      el('div', { className: 'vol-track' + (used > 0.95 ? ' warn' : ''), style: `width:${share.toFixed(1)}%` }, el('i', { style: `width:${(used * 100).toFixed(1)}%` })));
+  }));
+}
+
+/* ---------- Overview ---------- */
+function overview() {
+  const count = level => disks.filter(d => d.level === level).length;
+  const flagged = byLevel.filter(d => d.level === worst && worst !== 'Good');
+  const verdict = el('div', { className: 'verdict ' + LEVEL[worst].cls },
+    el('div', { className: 'icon', 'aria-hidden': 'true' }, LEVEL[worst].icon),
+    el('div', {},
+      el('b', {}, worst === 'Critical' ? `${flagged.length} ổ đang ở mức nguy hiểm` : worst === 'Warning' ? `${flagged.length} ổ nên xem lại` : data.selection ? 'Không thấy dấu hiệu bất thường ở các ổ đã chọn' : 'Không thấy dấu hiệu bất thường ở ổ nào'),
+      flagged.length ? el('ul', { className: 'verdict-list' }, flagged.map(d => el('li', {}, el('a', { href: '#disk-' + d.number }, diskLabel(d))))) : null,
+      el('p', {}, worst === 'Critical'
+        ? 'Sao lưu dữ liệu quan trọng của các ổ này sang ổ ổn định trước khi dọn hay chuyển dữ liệu, và tránh ghi thêm dữ liệu quan trọng lên chúng.'
+        : worst === 'Warning' ? 'Nên sao lưu dữ liệu quan trọng và theo dõi thêm.' : 'Vẫn nên sao lưu định kỳ: ổ có thể hỏng mà không báo trước.')));
+
+  const resets = data.machine.findings.filter(f => f.code === 'ControllerResets').reduce((s, f) => s + (f.count || 0), 0);
+  const tile = (level, label, value, sub) => el('div', { className: 'tile' + (level && value > 0 && LEVEL[level].cls !== 'good' ? ' ' + LEVEL[level].cls : '') },
+    el('span', { className: 'label' }, label), el('span', { className: 'value' }, level ? icon(level) : null, num(value)), sub ? el('span', { className: 'sub' }, sub) : null);
+  const tiles = el('div', { className: 'tiles' },
+    tile('Critical', term('level-critical', 'Ổ nguy hiểm'), count('Critical')),
+    tile('Warning', term('level-warning', 'Ổ nên xem lại'), count('Warning')),
+    tile('Good', term('level-good', 'Ổ tốt'), count('Good')),
+    tile(cuts.length > 1 ? 'Warning' : null, term('unexpected-shutdowns', 'Lần máy tắt đột ngột'), cuts.length, `trong ${periodDays} ngày`),
+    tile(resets > 0 ? 'Warning' : null, term('controller-resets', 'Lần card điều khiển reset'), resets, `trong ${periodDays} ngày`));
+
+  const notes = [];
+  if (!data.elevated && disks.some(d => d.smartMissing === 'NeedsElevation')) notes.push(el('p', {},
+    'Lần đọc này ', term('elevated', 'không có quyền quản trị'), ': số liệu ', term('smart', 'SMART'), ' của ổ sau card SAS lấy từ ',
+    term('crystaldiskinfo', 'lịch sử CrystalDiskInfo'), ' (đánh dấu *), không có ', term('crc-errors', 'lỗi CRC'), ' của các ổ đó, và không có ',
+    term('smart-threshold', 'ngưỡng hỏng'), ' của ổ nào.'));
+  if (data.selection) notes.push(el('p', {}, `Báo cáo chỉ gồm các ổ đã chọn (${data.selection}); ổ khác không được đọc `, term('smart', 'SMART'),
+    '. Phần toàn máy (máy tắt đột ngột, card điều khiển reset) vẫn tính cho cả máy.',
+    data.notFound ? ` Không thấy ${data.notFound} trong máy.` : ''));
+  const hist = data.history || {};
+  if (hist.readProblem) notes.push(el('p', {}, icon('Warning'), ' Không đọc được ', term('history', 'lịch sử của DonO'), ` (${hist.readProblem}): lần này số đếm chỉ so được với `,
+    term('crystaldiskinfo', 'lịch sử CrystalDiskInfo'), ' nếu có, nên có thể bỏ sót thay đổi kể từ lần chạy trước.', hist.unsaved ? ' Lần đọc này cũng chưa được lưu.' : ''));
+  else if (hist.writeProblem) notes.push(el('p', {}, icon('Warning'), ' Lần đọc này chưa được lưu vào ', term('history', 'lịch sử của DonO'),
+    ` (${hist.writeProblem}). Số liệu trong báo cáo vẫn đầy đủ.`));
+  notes.push(el('p', {}, 'Rê chuột lên chữ có gạch chân chấm để xem giải thích; bấm vào để mở phần giải thích đầy đủ ở cuối trang.'));
+
+  return el('section', { className: 'part', id: 'overview' },
+    el('h2', {}, 'Tổng quan'), verdict, tiles, el('div', { className: 'note' }, notes),
+    el('h3', {}, data.selection ? 'Các ổ đã chọn' : 'Các ổ trong máy'), el('p', { className: 'muted small' }, 'Xếp theo mức độ, ổ cần chú ý nhất đứng trước. Thanh của mỗi phân vùng dài theo phần nó chiếm trên ổ.'),
+    el('div', { className: 'cards' }, byLevel.map(diskCard)),
+    el('h3', {}, 'Bảng chỉ số'), el('p', { className: 'muted small' }, `Mỗi hàng một ổ. Ô tô đỏ là nguy hiểm, ô tô vàng là nên xem lại; số đếm sự kiện tính trong ${periodDays} ngày gần nhất.`),
+    matrix(),
+    el('h3', {}, 'Lỗi theo ngày'), el('p', { className: 'muted small' }, 'Mỗi ô là một ngày; màu càng đậm thì Windows ghi càng nhiều sự kiện lỗi của ổ đó trong ngày. Rê chuột lên ô để xem chi tiết.'),
+    overviewHeat(),
+    machineList(true));
+}
+
+function diskCard(d) {
+  const c = counters(d);
+  const issues = d.findings.filter(f => f.severity !== 'Info');
+  return el('article', { className: 'dcard ' + LEVEL[d.level].cls },
+    el('div', { className: 'dcard-top' }, badge(d.level), el('span', { className: 'muted small' }, term('disk-number', `Ổ số ${d.number}`))),
+    el('div', { className: 'dcard-name' }, diskName(d)),
+    el('div', { className: 'muted small' }, size(d.sizeBytes), ' · ', kindTerm(d), ' · ', busTerm(d)),
+    d.volumes.length ? volumeBars(d) : el('div', { className: 'small muted' }, 'Không có phân vùng mang chữ ổ.'),
+    issues.length ? el('ul', {}, issues.slice(0, 3).map(f => el('li', {}, icon(f.severity), el('span', {}, f.title, f.count ? ` (${num(f.count)})` : '')))) : el('div', { className: 'small muted' }, d.kind === 'Virtual' ? 'Ổ ảo: không có SMART để xét.' : 'Không có phát hiện nào.'),
+    issues.length > 3 ? el('div', { className: 'small muted' }, `và ${issues.length - 3} phát hiện khác`) : null,
+    d.kind === 'Virtual' ? null : el('div', { className: 'stats' },
+      c.temperatureC != null ? el('span', {}, term('temperature', 'Nhiệt độ'), ' ', el('b', {}, `${c.temperatureC} °C`)) : null,
+      c.powerOnHours != null ? el('span', {}, term('power-on-hours', 'Giờ chạy'), ' ', el('b', {}, num(c.powerOnHours))) : null,
+      c.powerCycles != null ? el('span', {}, term('power-cycles', 'Bật/tắt'), ' ', el('b', {}, num(c.powerCycles))) : null,
+      star(d)),
+    el('a', { className: 'go', href: '#disk-' + d.number }, 'Xem chi tiết →'));
+}
+
+/* Overview table: one row per disk, one column per signal, coloured by its own severity. */
+function matrix() {
+  const na = why => ({ text: el('span', { className: 'na', title: why || 'Không có số liệu' }, '–') });
+  const sum = fs => fs.reduce((s, f) => s + (f.count || 0), 0);
+  const sev = fs => fs.reduce((s, f) => worse(f.severity, s), 'Good');
+  const counted = (d, ...codes) => { const fs = findings(d, ...codes); return fs.length ? { level: sev(fs), text: num(sum(fs)) } : { text: '0' }; };
+  const columns = [
+    { name: 'Mất kết nối', term: 'disconnected', cell: d => d.isDetachable ? na('Ổ cắm rút hoặc ổ ảo: không xét') : counted(d, 'Disconnected') },
+    { name: 'Tự tắt bật', term: 'power-cycled-alone', cell: d => {
+      const f = findings(d, 'PowerCycledAlone')[0], g = findings(d, 'PowerCycledAtRestart')[0];
+      if (g) return { level: worse(g.severity, f?.severity ?? 'Good'), text: el('span', { title: `Thêm ${num(g.count)} lần chỉ khớp nếu ổ mất điện lúc khởi động lại` }, `${num(f?.count ?? 0)} (+${num(g.count)}?)`) };
+      if (f) return { level: f.severity, text: num(f.count) };
+      return d.powerCycleSteps.some(s => s.judged) ? { text: '0' } : na('Chưa có đủ hai lần đọc bộ đếm trong khoảng xét');
+    } },
+    { name: 'Mất dữ liệu ghi', term: 'data-lost', cell: d => counted(d, 'DataLost') },
+    { name: 'Lỗi đọc/ghi', term: 'io-errors', cell: d => counted(d, 'IoErrors') },
+    { name: 'Lỗi cấu trúc thư mục', term: 'filesystem-damaged', cell: d => counted(d, 'FileSystemDamaged') },
+    { name: 'Sector hỏng', term: 'reallocated', cell: d => {
+      const c = counters(d);
+      if (d.kind === 'Nvme') {
+        if (c.mediaErrors == null) return na();
+        const fs = findings(d, 'NvmeMediaErrors', 'NvmeCriticalWarning');
+        return { level: fs.length ? sev(fs) : null, text: num(c.mediaErrors), sub: 'lỗi toàn vẹn' };
+      }
+      if (c.reallocated == null && c.pending == null) return na();
+      const fs = findings(d, 'SectorsGrowing', 'SectorsPresent', 'AttributeFailing', 'PredictsFailure');
+      return { level: fs.length ? sev(fs) : null, text: num(c.reallocated ?? 0), sub: c.pending ? `chờ ${num(c.pending)}` : null };
+    } },
+    { name: 'Lỗi CRC', term: 'crc-errors', cell: d => {
+      const c = counters(d);
+      if (c.crcErrors == null) return na(fromCdi(d) ? 'CrystalDiskInfo không lưu giá trị này' : 'Không có số liệu');
+      const fs = findings(d, 'CrcErrorsGrowing');
+      return { level: fs.length ? sev(fs) : null, text: num(c.crcErrors), sub: c.crcErrors > 0 && !fs.length ? 'cộng dồn' : null };
+    } },
+    { name: 'Nhiệt độ', term: 'temperature', cell: d => {
+      const t = counters(d).temperatureC;
+      if (t == null) return na();
+      const lim = d.temperatureLimits;
+      return { level: t >= lim.critical ? 'Critical' : t >= lim.warning ? 'Warning' : null, text: `${t} °C` };
+    } },
+    { name: 'Giờ chạy', term: 'power-on-hours', cell: d => {
+      const hrs = counters(d).powerOnHours;
+      return hrs == null ? na() : { text: num(hrs), sub: `cộng dồn ≈ ${years(hrs)} năm` };
+    } },
+  ];
+  const head = el('tr', {}, el('th', {}, 'Ổ'), el('th', {}, 'Tình trạng'), columns.map(c => el('th', { className: 'num' }, term(c.term, c.name))));
+  const rows = byLevel.map(d => el('tr', {},
+    el('td', {}, el('a', { href: '#disk-' + d.number }, el('b', {}, diskName(d))), el('div', { className: 'small muted' }, letters(d) || 'không có chữ ổ', ' ', star(d))),
+    el('td', {}, badge(d.level)),
+    columns.map(col => {
+      const v = col.cell(d);
+      const cls = v.level ? LEVEL[v.level].cls : '';
+      return el('td', { className: 'num ' + (cls === 'good' ? '' : cls) },
+        el('span', { className: 'cellv' }, v.level && cls !== 'good' ? icon(v.level) : null, v.text),
+        v.sub ? el('div', { className: 'small muted' }, v.sub) : null);
+    })));
+  return el('div', { className: 'scroll' }, el('table', { className: 'matrix' }, el('thead', {}, head), el('tbody', {}, rows)));
+}
+
+function overviewHeat() {
+  const rows = physical.map(d => { const name = diskName(d) + (d.volumes.length ? ' · ' + letters(d) : ''); return { label: name, title: name, cells: cellsOf(d.dailyEvents) }; });
+  rows.push({ label: 'Card điều khiển reset', cells: cellsOf(data.machine.daily) });
+  rows.push({ label: 'Máy tắt đột ngột', cells: cellsOf([], cuts.map(p => [localDay(p.at), 'UnexpectedShutdown'])) });
+  const scale = heatScale(rows);
+  return chartBox(`Sự kiện lỗi theo ngày, ${dayLong(days[0])} – ${dayLong(days[days.length - 1])}`,
+    scale.max ? `Thang màu chia theo ngày nhiều lỗi nhất của biểu đồ này (${num(scale.max)} sự kiện), nên máy ít lỗi hay nhiều lỗi đều đọc được.` : null,
+    heatLegend(scale), width => heatmap(width, rows, days, scale), heatTable(rows, days));
+}
+
+function machineList(compact) {
+  const list = data.machine.findings;
+  if (!list.length) return compact ? null : el('p', { className: 'muted' }, 'Không có phát hiện nào ở cấp toàn máy.');
+  return [fold(compact ? 'Toàn máy' : 'Phát hiện', el('div', { className: 'panel' }, list.map(findingRow)), { level: worstOf(list), count: `${list.length} phát hiện` }),
+    compact ? el('a', { href: '#machine', className: 'small' }, 'Xem lịch bật/tắt máy →') : null];
+}
+
+/* ---------- One disk, picked from a drop-down list ---------- */
+let picker = null, diskHost = null;
+function diskDetails() {
+  picker = el('select', { id: 'disk-picker', onchange: () => { history.replaceState(null, '', '#disk-' + picker.value); showDisk(+picker.value); } },
+    byLevel.map(d => el('option', { value: String(d.number) }, `${LEVEL[d.level].icon}  ${diskName(d)}${d.volumes.length ? ' · ' + letters(d) : ''}  (${LEVEL[d.level].text})`)));
+  diskHost = el('div');
+  return el('section', { className: 'part', id: 'disk' },
+    el('h2', {}, 'Chi tiết ổ'),
+    el('div', { className: 'picker' }, el('label', { for: 'disk-picker' }, 'Ổ:'), picker,
+      el('span', { className: 'muted small' }, 'Xếp theo mức độ; ổ cần chú ý nhất đứng đầu và được mở sẵn.')),
+    diskHost);
+}
+function showDisk(number) {
+  const d = disks.find(x => x.number === number) ?? byLevel[0];
+  if (!d) return;
+  picker.value = String(d.number);
+  diskHost.replaceChildren(diskSection(d));
+  drawCharts();
+}
+
+function findingRow(f) {
+  const times = (f.times || []).map(time);
+  return el('div', { className: 'finding' },
+    el('span', { className: 'ico ' + (LEVEL[f.severity]?.cls || 'info') }, LEVEL[f.severity]?.icon || 'i'),
+    el('div', {}, el('b', {}, term(f.term, f.title)), el('span', { className: 'muted small' }, ' · ', term(LEVEL[f.severity]?.term || 'severity-info', LEVEL[f.severity]?.text || 'Thông tin')), el('p', {}, f.text)),
+    times.length > 1 ? el('details', {}, el('summary', {}, `Các thời điểm (${times.length})`), el('div', { className: 'chips' }, times.map(t => el('span', { className: 'chip' }, fmtTime(t))))) : null);
+}
+
+function diskSection(d) {
+  const parts = [
+    el('div', { className: 'sechead' },
+      el('div', {}, el('h3', { className: 'dtitle' }, diskName(d)),
+        el('div', { className: 'muted small' }, term('disk-number', `Ổ số ${d.number}`), ' · ', size(d.sizeBytes), ' · ', kindTerm(d), ' · ', busTerm(d),
+          d.volumes.length ? [' · ', term('volume', 'phân vùng'), ' ', letters(d)] : null)),
+      badge(d.level, null, true)),
+    el('dl', { className: 'facts' },
+      fact(term('firmware', 'Firmware'), d.firmware || '–'),
+      fact(term('smart', 'Nguồn số liệu'), sourceText(d)),
+      fact('Lần đọc số liệu', d.latest ? fmtTime(time(d.latest.time)) : '–')),
+  ];
+  const issues = d.findings;
+  parts.push(fold('Phát hiện', issues.length ? el('div', { className: 'panel' }, issues.map(findingRow))
+    : el('p', { className: 'muted' }, d.kind === 'Virtual' ? 'Ổ ảo: không có SMART và không xét mất kết nối.' : 'Không có phát hiện nào trong khoảng xét.'),
+  { level: worstOf(issues) ?? 'Good', count: `${issues.length} phát hiện` }));
+  if (d.volumes.length) parts.push(fold('Phân vùng', [volumeBars(d), volumesTable(d)], { count: `${d.volumes.length}` }));
+  const tiles = counterTiles(d);
+  if (tiles.length) parts.push(fold('Chỉ số chính', [star(d) ? el('p', { className: 'muted small' }, 'Số có dấu * lấy từ lần đọc gần nhất của CrystalDiskInfo.') : null, el('div', { className: 'tiles' }, tiles)]));
+  const charts = [d.powerCycleSteps.length ? powerChart(d) : null, d.dailyEvents.length ? diskHeat(d) : null, ...sectorCharts(d)].filter(Boolean);
+  if (charts.length) parts.push(fold('Biểu đồ', charts, { count: `${charts.length}` }));
+  if (d.smart?.length) {
+    const concerns = d.smart.map(a => smartConcern(d, a)).filter(Boolean);
+    parts.push(fold('Bảng chỉ số SMART', smartTable(d), { level: concerns.reduce((w, c) => worse(c.level, w), null),
+      count: `${d.smart.length} chỉ số${concerns.length ? `, ${concerns.length} cần xem` : ''}` }));
+  }
+  if (d.nvme) parts.push(fold('NVMe health log', nvmeTable(d.nvme)));
+  return el('div', { className: 'disk-detail' }, parts);
+}
+const fact = (label, value) => el('div', {}, el('dt', {}, label), el('dd', {}, value));
+function sourceText(d) {
+  if (d.smartSource === 'PassThrough') return [term('smart', 'SMART'), ' qua ', term('pass-through', 'pass-through')];
+  if (d.nvme) return term('nvme-log', 'NVMe health log');
+  if (d.smartSource && d.smartSource !== 'None') return [term('smart', 'SMART'), ' (Windows)'];
+  if (fromCdi(d)) return term('crystaldiskinfo', 'Lịch sử CrystalDiskInfo');
+  if (d.smartMissing === 'NeedsElevation') return term('elevated', 'Cần quyền quản trị');
+  return 'Không có';
+}
+function volumesTable(d) {
+  return el('div', { className: 'scroll' }, el('table', {},
+    el('thead', {}, el('tr', {}, el('th', {}, 'Chữ ổ'), el('th', {}, 'Nhãn'), el('th', {}, term('file-system', 'Hệ thống file')), el('th', { className: 'num' }, 'Dung lượng'), el('th', { className: 'num' }, 'Còn trống'), el('th', { className: 'num' }, 'Đã dùng'))),
+    el('tbody', {}, d.volumes.map(v => {
+      const used = v.totalBytes > 0 ? 1 - v.freeBytes / v.totalBytes : 0;
+      return el('tr', {}, el('td', {}, el('b', {}, v.letter)), el('td', {}, v.label || el('span', { className: 'muted' }, '(không tên)')), el('td', {}, v.fileSystem),
+        el('td', { className: 'num' }, size(v.totalBytes)), el('td', { className: 'num' }, size(v.freeBytes)), el('td', { className: 'num' }, `${dec(used * 100, 0)} %`));
+    }))));
+}
+
+function counterTiles(d) {
+  const c = counters(d);
+  const mark = star(d);
+  const has = (...codes) => findings(d, ...codes);
+  const sevOf = fs => fs.reduce((s, f) => worse(f.severity, s), null);
+  const tiles = [];
+  // level marks the whole tile: the number itself is the problem (a temperature, sectors above 0). A lifetime counter
+  // is large on any old disk, so its tile stays plain and only the alert line saying what rose in the period is marked.
+  const tile = (key, label, value, { level, sub, meter, alerts = [] } = {}) => {
+    const cls = level ? LEVEL[level].cls : '';
+    tiles.push(el('div', { className: 'tile ' + (cls === 'good' ? '' : cls) },
+      el('span', { className: 'label' }, term(key, label)),
+      el('span', { className: 'value' }, level && cls !== 'good' ? icon(level) : null, value, mark),
+      meter || null, sub ? el('span', { className: 'sub' }, sub) : null,
+      alerts.filter(Boolean).map(a => el('span', { className: 'alert ' + (LEVEL[a.level]?.cls ?? 'info') }, icon(a.level), el('span', {}, a.text)))));
+  };
+  const rose = (f, what) => f ? { level: f.severity, text: what(f) } : null;
+  const lossAlert = () => rose(has('PowerLossGrowing')[0], f => ['Mất điện ', el('b', {}, num(f.count)), ' lần không do cả máy tắt đột ngột']);
+  if (c.temperatureC != null) {
+    const lim = d.temperatureLimits, t = c.temperatureC;
+    const level = t >= lim.critical ? 'Critical' : t >= lim.warning ? 'Warning' : null;
+    const top = Math.max(lim.critical + 10, t);
+    tile('temperature', 'Nhiệt độ', `${t} °C`, { level, sub: `cảnh báo từ ${lim.warning} °C, nguy hiểm từ ${lim.critical} °C`,
+      meter: el('div', { className: 'meter' + (level ? ' ' + LEVEL[level].cls : '') }, el('i', { style: `width:${Math.min(100, t / top * 100)}%` }), el('span', { className: 'tick', style: `left:${lim.warning / top * 100}%` })) });
+  }
+  if (c.powerOnHours != null) tile('power-on-hours', 'Giờ chạy', num(c.powerOnHours), { sub: `cộng dồn mọi lần có điện, quy ra ≈ ${years(c.powerOnHours)} năm` });
+  if (c.powerCycles != null) {
+    tile('power-cycles', 'Số lần bật/tắt', num(c.powerCycles), { sub: 'cộng dồn từ khi xuất xưởng', alerts: [
+      rose(has('PowerCycledAlone')[0], f => [term('power-cycled-alone', 'Tự tắt bật'), ' ', el('b', {}, num(f.count)), ' lần trong khoảng xét']),
+      rose(has('PowerCycledAtRestart')[0], f => [el('b', {}, num(f.count)), ' lần ', term('power-cycled-at-restart', 'chỉ khớp với khởi động lại')])] });
+  }
+  if (d.nvme) {
+    const n = d.nvme;
+    tile('nvme-percentage-used', 'Tuổi thọ đã dùng', `${n.percentageUsed} %`, { level: sevOf(has('NvmeWearing')),
+      meter: el('div', { className: 'meter' }, el('i', { style: `width:${Math.min(100, n.percentageUsed)}%` })) });
+    tile('nvme-available-spare', 'Dự phòng còn lại', `${n.availableSpare} %`, { level: n.availableSpare < n.spareThreshold ? 'Critical' : null, sub: `ngưỡng ${n.spareThreshold} %`,
+      meter: el('div', { className: 'meter' }, el('i', { style: `width:${Math.min(100, n.availableSpare)}%` }), el('span', { className: 'tick', style: `left:${n.spareThreshold}%` })) });
+    tile('nvme-media-errors', 'Lỗi toàn vẹn dữ liệu', num(n.mediaErrors), { level: sevOf(has('NvmeMediaErrors')), sub: 'cộng dồn từ trước tới nay' });
+    tile('nvme-error-log', 'Mục nhật ký lỗi', num(n.errorLogEntries));
+    tile('power-off-retracts', 'Tắt đột ngột', num(n.unsafeShutdowns), { sub: 'cộng dồn', alerts: [lossAlert()] });
+  } else {
+    const sector = (key, label, value, kind) => {
+      if (value == null) return;
+      const fs = d.findings.filter(f => (f.code === 'SectorsGrowing' || f.code === 'SectorsPresent') && f.detail === kind);
+      tile(key, label, num(value), { level: sevOf(fs), sub: fs[0]?.code === 'SectorsGrowing' ? `tăng từ ${num(fs[0].before)}` : null });
+    };
+    sector('reallocated', 'Sector đã thay thế', c.reallocated, 'Reallocated');
+    sector('pending', 'Sector chờ thay thế', c.pending, 'Pending');
+    sector('offline-uncorrectable', 'Sector hỏng không sửa được', c.offlineUncorrectable, 'OfflineUncorrectable');
+    sector('reported-uncorrectable', 'Lỗi đọc không sửa được', c.reportedUncorrectable, 'ReportedUncorrectable');
+    if (c.crcErrors != null) tile('crc-errors', 'Lỗi truyền (CRC)', num(c.crcErrors), { sub: 'cộng dồn từ khi xuất xưởng',
+      alerts: [rose(has('CrcErrorsGrowing')[0], f => ['Tăng thêm ', el('b', {}, num(f.after - f.before)), ` từ lần đọc ${fmtDate(time(f.since))}`])] });
+    if (c.powerOffRetracts != null) tile('power-off-retracts', 'Tắt nguồn đột ngột', num(c.powerOffRetracts), { sub: 'cộng dồn', alerts: [lossAlert()] });
+  }
+  return tiles;
+}
+
+/* The disk's events inside one interval of the counter, as moments: bursts that start within two minutes of each other,
+   with what the machine was doing then. A disk that spins up again after losing power answers "not ready" for a few
+   seconds, so a moment often shows when the counter rose; the counter alone only says between which two readings. */
+function moments(step) {
+  const out = [];
+  for (const b of step.events ?? []) {
+    const t = time(b.time).getTime(), last = out.at(-1);
+    if (last && t - last.t <= 120000) last.bursts.push(b); else out.push({ t, bursts: [b] });
+  }
+  for (const m of out) {
+    const after = powerEvents.find(p => p.at.getTime() >= m.t);
+    const before = powerEvents.findLast(p => p.at.getTime() < m.t);
+    if (after?.kind === 'Shutdown' && after.at.getTime() - m.t <= 120000) {
+      const next = powerEvents[powerEvents.indexOf(after) + 1];
+      m.context = next?.kind === 'Restart' ? 'lúc máy đang tắt để khởi động lại' : 'lúc máy đang tắt';
+    } else if (before && ['Boot', 'Restart', 'Resume'].includes(before.kind) && m.t - before.at.getTime() <= 120000) {
+      m.context = 'lúc máy vừa ' + (before.kind === 'Resume' ? 'thức dậy' : 'khởi động');
+    }
+  }
+  return out;
+}
+const momentText = m => [el('b', {}, fmtTime(new Date(m.t))), m.context ? ` (${m.context})` : '', ': ',
+  m.bursts.map(b => `${kindInfo(b.kind).name} ×${num(b.count)}`).join(', ')];
+function momentList(step, max) {
+  const all = moments(step);
+  if (!all.length) return null;
+  const shown = all.slice(0, max);
+  const more = all.length - shown.length + (step.eventsLeftOut ? 1 : 0);
+  return el('ul', { className: 'moments' }, shown.map(m => el('li', {}, momentText(m))), more > 0 ? el('li', { className: 'muted' }, 'và các lúc khác: xem bảng') : null);
+}
+
+/* The power-cycle counter, with the machine's power-ups behind it: a rise with no line under it is a power loss of the disk alone. */
+function powerChart(d) {
+  const steps = d.powerCycleSteps;
+  const t1 = now.getTime();
+  // Only readings inside the period are drawn: an interval that began before it (often months earlier) would flatten the rest.
+  // It stays in the table below.
+  const points = [{ t: time(steps[0].from).getTime(), v: steps[0].before, step: null }]
+    .concat(steps.map(s => ({ t: time(s.to).getTime(), v: s.after, step: s })))
+    .filter(p => p.t >= since.getTime());
+  if (points.length < 2) return el('p', { className: 'muted small' }, term('power-cycles', 'Bộ đếm bật/tắt'), ': chưa có đủ hai lần đọc trong khoảng xét để vẽ biểu đồ.');
+  const t0 = Math.max(since.getTime(), points[0].t - 12 * 3600000);
+  const tipFor = p => {
+    const rows = [el('div', { className: 't-head' }, `Lần đọc ${fmtTime(new Date(p.t))}`), tipRow(num(p.v), 'Bộ đếm bật/tắt', '')];
+    if (p.step) {
+      const s = p.step;
+      rows.push(tipRow('+' + num(s.after - s.before), `Tăng so với lần đọc ${fmtTime(time(s.from))}`));
+      rows.push(tipRow(num(s.machineStarts - s.restarts), 'Máy bật hoặc thức dậy'));
+      if (s.restarts) rows.push(tipRow(num(s.restarts), 'Khởi động lại (ổ thường vẫn có điện)'));
+      if (!s.judged) rows.push(el('div', { className: 'muted' }, 'Không xét: khoảng này bắt đầu trước khoảng thời gian xét hoặc trước nhật ký Windows.'));
+      else {
+        if (s.atRestart > 0) rows.push(tipRow(num(s.atRestart), 'Chỉ khớp nếu ổ mất điện lúc khởi động lại', 'warn'));
+        rows.push(tipRow(num(s.unexplained), 'Tự tắt bật', s.unexplained > 0 ? 'bad' : ''));
+      }
+      if (s.unexplained > 0 || s.atRestart > 0) {
+        rows.push(el('div', { className: 'muted' }, `Bộ đếm chỉ cho biết số lần, không cho biết lúc nào: ổ mất điện vào lúc nào đó từ ${fmtTime(time(s.from))} đến lúc đọc này.`));
+        const list = momentList(s, 4);
+        rows.push(list ? [el('div', {}, 'Nhật ký Windows về ổ này trong khoảng đó:'), list]
+          : el('div', {}, 'Nhật ký Windows không ghi gì về ổ này trong khoảng đó: ổ mất điện rất ngắn lúc đang không đọc ghi thì Windows không thấy.'));
+      }
+    }
+    return rows;
+  };
+  const total = steps.reduce((s, x) => s + x.unexplained, 0);
+  const atRestart = steps.reduce((s, x) => s + x.atRestart, 0);
+  // The disk lost power somewhere between two readings: the whole interval is shaded, its events marked on top.
+  const flaggedSteps = steps.filter(s => s.unexplained > 0 || s.atRestart > 0);
+  const spans = flaggedSteps.map(s => ({ from: time(s.from).getTime(), to: time(s.to).getTime(), warn: s.unexplained === 0 }));
+  const marks = flaggedSteps.flatMap(s => moments(s).map(m => m.t));
+  const restarts = steps.some(s => s.restarts > 0);
+  const legend = [el('span', {}, el('i', { className: 'key-line' }), 'Bộ đếm bật/tắt của ổ'),
+    el('span', {}, el('i', { className: 'key-tick' }), term('machine-starts', 'Máy bật hoặc thức dậy')),
+    restarts ? el('span', {}, el('i', { className: 'key-tick dashed' }), term('restart', 'Khởi động lại')) : null,
+    el('span', {}, el('i', { className: 'key-dot bad' }), term('power-cycled-alone', 'Có lần tự tắt bật')),
+    atRestart > 0 ? el('span', {}, el('i', { className: 'key-dot warn' }), term('power-cycled-at-restart', 'Chỉ khớp với lần khởi động lại')) : null,
+    total + atRestart > 0 ? el('span', {}, el('i', { className: 'key-band' }), 'Khoảng ổ mất điện, không biết đúng lúc nào') : null,
+    flaggedSteps.some(s => s.events?.length) ? el('span', {}, el('i', { className: 'key-ev' }), 'Lỗi của ổ trong nhật ký lúc đó') : null];
+  const restartCell = s => !s.restarts ? '0'
+    : s.atRestart > 0 ? el('span', { title: 'Bộ đếm tăng nhiều hơn số lần bật máy và thức dậy; phần dư chỉ khớp nếu ổ mất điện lúc khởi động lại' }, `${num(s.restarts)} (tăng ${num(s.atRestart)})`)
+    : num(s.restarts);
+  const table = el('table', {}, el('thead', {}, el('tr', {}, ['Từ lần đọc', 'Đến lần đọc', 'Bộ đếm', 'Tăng', 'Máy bật/thức', 'Khởi động lại', 'Tự tắt bật', 'Lỗi của ổ trong khoảng này'].map((h, i) => el('th', { className: i > 1 && i < 7 ? 'num' : '' }, h)))),
+    el('tbody', {}, steps.map(s => el('tr', { className: s.unexplained > 0 ? 'bad' : s.atRestart > 0 ? 'warn' : null }, el('td', {}, fmtTime(time(s.from))), el('td', {}, fmtTime(time(s.to))),
+      el('td', { className: 'num' }, `${num(s.before)} → ${num(s.after)}`), el('td', { className: 'num' }, num(s.after - s.before)), el('td', { className: 'num' }, num(s.machineStarts - s.restarts)),
+      el('td', { className: 'num' }, restartCell(s)),
+      el('td', { className: 'num' }, s.judged ? num(s.unexplained) : el('span', { className: 'na', title: 'Khoảng bắt đầu trước khoảng xét' }, 'không xét')),
+      el('td', { className: 'small' }, s.unexplained > 0 || s.atRestart > 0 ? momentList(s, 12) ?? el('span', { className: 'muted' }, 'không có') : null)))));
+  const summary = total > 0 ? `Ổ tự tắt bật ${num(total)} lần trong khoảng xét: bộ đếm tăng ở những chỗ không có vạch máy bật, thức dậy hay khởi động lại.`
+    : atRestart > 0 ? `Bộ đếm tăng ${num(atRestart)} lần ở khoảng chỉ có lần khởi động lại (vạch đứt) bù vào: chỉ khớp nếu ổ mất điện lúc khởi động lại.`
+    : restarts ? 'Mỗi lần bộ đếm tăng đều có lần máy bật hoặc thức dậy tương ứng; các lần khởi động lại (vạch đứt) không làm bộ đếm tăng.'
+    : 'Mỗi lần bộ đếm tăng đều có lần máy bật hoặc thức dậy tương ứng.';
+  return chartBox('Bộ đếm bật/tắt so với số lần máy bật', summary, legend,
+    width => stepChart(width, { points, t0, t1, ticks: powerUps, softTicks: restartTimes, spans, marks, flagged: p => p.step?.unexplained > 0, warned: p => p.step?.atRestart > 0,
+      flagLabel: p => p.step.unexplained > 0 ? `+${p.step.unexplained}` : `+${p.step.atRestart}?`, tipFor }),
+    table);
+}
+
+function diskHeat(d) {
+  const cells = cellsOf(d.dailyEvents);
+  const rows = kindsIn(new Set(d.dailyEvents.map(e => e.kind))).map(k => {
+    const own = {};
+    for (const [day, c] of Object.entries(cells)) if (c.kinds[k]) own[day] = { total: c.kinds[k], kinds: { [k]: c.kinds[k] } };
+    return { label: kindInfo(k).name, title: `${diskName(d)} · ${kindInfo(k).name}`, cells: own };
+  });
+  const scale = heatScale(rows);
+  const alone = findings(d, 'PowerCycledAlone', 'PowerCycledAtRestart').length > 0;
+  return chartBox('Sự kiện lỗi theo ngày', `Mỗi hàng là một loại sự kiện trong nhật ký Windows. Thang màu chia theo ngày nhiều nhất của ổ này (${num(scale.max)} sự kiện).` +
+    (alone ? ' Lần ổ tự tắt bật không phải lúc nào cũng có “Mất kết nối”: mất điện rất ngắn chỉ để lại “Không phản hồi” vài giây, hoặc không để lại gì. Biểu đồ bộ đếm bật/tắt ở trên ghi lỗi nào nằm trong khoảng ổ mất điện.' : ''),
+    heatLegend(scale), width => heatmap(width, rows, days, scale), heatTable(rows, days));
+}
+
+/* Counters that only rise with damage: drawn over their whole history when they were ever above zero. */
+function sectorCharts(d) {
+  const series = [
+    ['reallocated', 'Sector đã thay thế', 'reallocated'], ['pending', 'Sector chờ thay thế', 'pending'],
+    ['offlineUncorrectable', 'Sector hỏng không sửa được', 'offline-uncorrectable'], ['reportedUncorrectable', 'Lỗi đọc không sửa được', 'reported-uncorrectable'],
+    ['crcErrors', 'Lỗi truyền dữ liệu (CRC)', 'crc-errors'], ['mediaErrors', 'Lỗi toàn vẹn dữ liệu', 'nvme-media-errors'],
+  ];
+  const out = [];
+  for (const [field, name, key] of series) {
+    const pts = d.history.filter(s => s.counters[field] != null)
+      .map(s => ({ t: time(s.time).getTime(), v: s.counters[field], source: s.source }));
+    if (!pts.some(p => p.v > 0)) continue;
+    // A reading where the number changed (and the first one) gets a dot and a row in the table.
+    const changes = pts.filter((p, i) => i === 0 || p.v !== pts[i - 1].v);
+    const first = pts[0], last = pts[pts.length - 1];
+    if (changes.length === 1) {
+      out.push(el('p', { className: 'muted small' }, term(key, name), pts.length === 1
+        ? `: ${num(first.v)} ở lần đọc ${fmtTime(new Date(first.t))}; chưa có lần đọc khác để so.`
+        : `: ${num(first.v)} ở cả ${num(pts.length)} lần đọc từ ${fmtTime(new Date(first.t))} đến ${fmtTime(new Date(last.t))}, không tăng.`));
+      continue;
+    }
+    const t0 = first.t, t1 = now.getTime();
+    const source = p => p.source === 'crystaldiskinfo' ? 'CrystalDiskInfo' : 'DonO';
+    const changed = new Set(changes);
+    const tipFor = p => [el('div', { className: 't-head' }, `Lần đọc ${fmtTime(new Date(p.t))}`), tipRow(num(p.v), name, ''), el('div', { className: 'muted' }, 'Nguồn: ' + source(p))];
+    const rows = changed.has(last) ? changes : [...changes, last];
+    const table = el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Lần đọc'), el('th', { className: 'num' }, name), el('th', {}, 'Nguồn'))),
+      el('tbody', {}, rows.map(p => el('tr', {}, el('td', {}, fmtTime(new Date(p.t))), el('td', { className: 'num' }, num(p.v)), el('td', {}, source(p))))));
+    out.push(chartBox(`${name} qua các lần đọc`,
+      `${num(pts.length)} lần đọc, ${fmtDate(new Date(t0))} – ${fmtDate(new Date(last.t))}; chấm đánh dấu những lần con số thay đổi. Bảng chỉ ghi những lần đó và lần đọc cuối.`, null,
+      width => stepChart(width, { points: pts, t0, t1, tipFor, dot: p => changed.has(p) }), table));
+  }
+  return out;
+}
+
+/* ---------- SMART: the score columns and the raw value ----------
+   The raw value is 6 bytes whose layout each maker chooses. Read as one number it is often huge and means nothing, so it
+   is split here by the common layouts below, each used only when the bytes fit it; anything else is left as it is.
+   Byte 0 is the lowest, the right-most pair in HEX. */
+const bytesOf = raw => { const b = []; for (let i = 0, v = raw; i < 6; i++, v = Math.floor(v / 256)) b.push(v % 256); return b; };
+const hexByte = x => x.toString(16).toUpperCase().padStart(2, '0');
+const hexBytes = raw => bytesOf(raw).reverse().map(hexByte).join(' ');
+
+/* What the raw value says: { value, sub, parts: [[lowByte, highByte, label, value]], how }. The dataset gives the layout
+   (info.format, docs/disks/SMART-ATTRIBUTES.md); a layout is used only when the bytes fit it, anything else is left as it is. */
+function readRaw(a) {
+  const info = a.info, b = bytesOf(a.raw);
+  const w = i => b[i] + b[i + 1] * 256;
+  const low32 = a.raw % 4294967296, high16 = Math.floor(a.raw / 4294967296);
+  const bytes = (n, unit, label) => ({ value: size(a.raw * n), sub: `${num(a.raw)} ${unit}`, parts: a.raw ? [[0, 5, label, num(a.raw)]] : [], how: `Là số ${unit}; nhân ra dung lượng.` });
+  switch (info.format) {
+    case 'errorsAndOps': {
+      const what = info.unit ?? 'lần đọc';
+      return { value: `${num(high16)} lỗi`, sub: `trong ${num(low32)} ${what}`,
+        parts: [[4, 5, 'số lỗi', num(high16)], [0, 3, what, num(low32)]],
+        how: `Hãng ghi chung hai số: 2 byte cao là số lỗi, 4 byte thấp là số ${what}. Số lớn là số ${what}, không phải số lỗi.` };
+    }
+    case 'spinUp':
+      // The unit is the maker's own (Toshiba's is not milliseconds), so no unit is claimed.
+      if (w(0) > 0) return { value: num(w(0)), sub: 'đơn vị tuỳ hãng', parts: [[0, 1, 'thời gian', num(w(0))]], how: '2 byte thấp là thời gian quay lên, theo đơn vị của hãng; các byte khác là của hãng.' };
+      break;
+    case 'hours':
+      return { value: `${num(low32)} giờ`, sub: low32 >= 4383 ? `≈ ${years(low32)} năm cộng dồn` : null, parts: [[0, 3, 'số giờ', num(low32)]],
+        how: high16 ? '4 byte thấp là số giờ; 2 byte cao là bộ đếm phụ của hãng (phần lẻ của giờ), không tính.' : 'Là số giờ.' };
+    case 'minutes': {
+      const hrs = Math.floor(low32 / 60);
+      return { value: `${num(hrs)} giờ`, sub: `${num(low32)} phút${hrs >= 4383 ? `, ≈ ${years(hrs)} năm cộng dồn` : ''}`, parts: [[0, 3, 'số phút', num(low32)]],
+        how: 'Dòng ổ này đếm phút: chia 60 ra giờ.' };
+    }
+    case 'temperature': case 'temperatureMaxMin': {
+      const t = b[0];
+      if (t <= 0 || t >= 100) break;
+      if (info.format === 'temperature' && b[1] === 0 && b[2] > 0 && b[2] <= t && t <= b[3] && b[3] < 100)
+        return { value: `${t} °C`, sub: `từ lúc bật: thấp nhất ${b[2]}, cao nhất ${b[3]} °C`,
+          parts: [[0, 0, 'lúc đọc', `${t} °C`], [2, 2, 'thấp nhất', `${b[2]} °C`], [3, 3, 'cao nhất', `${b[3]} °C`]],
+          how: `Byte thấp nhất (${hexByte(t)}) là nhiệt độ lúc đọc; byte ${hexByte(b[2])} và ${hexByte(b[3])} là nhiệt độ thấp nhất và cao nhất từ lúc bật máy.` };
+      const [lo, hi] = info.format === 'temperatureMaxMin' ? [w(4), w(2)] : [w(2), w(4)];
+      if (b[1] === 0 && b[3] === 0 && b[5] === 0 && lo > 0 && lo <= t && t <= hi && hi < 100) {
+        const order = info.format === 'temperatureMaxMin' ? [[2, 3, 'cao nhất', `${hi} °C`], [4, 5, 'thấp nhất', `${lo} °C`]] : [[2, 3, 'thấp nhất', `${lo} °C`], [4, 5, 'cao nhất', `${hi} °C`]];
+        return { value: `${t} °C`, sub: `thấp nhất ${lo}, cao nhất ${hi} °C`, parts: [[0, 1, 'lúc đọc', `${t} °C`], ...order],
+          how: info.format === 'temperatureMaxMin' ? 'Ba số 2 byte: nhiệt độ lúc đọc, cao nhất rồi thấp nhất mà ổ ghi nhận.' : 'Ba số 2 byte: nhiệt độ lúc đọc, thấp nhất rồi cao nhất mà ổ ghi nhận.' };
+      }
+      return { value: `${t} °C`, parts: [[0, 0, 'nhiệt độ', `${t} °C`]], how: `Byte thấp nhất (${hexByte(t)}) là nhiệt độ lúc đọc; các byte khác là của hãng.` };
+    }
+    case 'timeouts':
+      if (b[2] || b[3] || high16)
+        return { value: `${num(w(0))} lần`, sub: `3 bộ đếm: ${num(w(0))} · ${num(w(2))} · ${num(w(4))}`,
+          parts: [[0, 1, 'bộ đếm 1', num(w(0))], [2, 3, 'bộ đếm 2', num(w(2))], [4, 5, 'bộ đếm 3', num(w(4))]],
+          how: 'Hãng ghép ba bộ đếm 2 byte (số lệnh quá thời gian theo từng mức chờ).' };
+      return { value: `${num(a.raw)} lần`, parts: a.raw ? [[0, 5, 'số lần', num(a.raw)]] : [], how: 'Là số lần.' };
+    case 'lba': return { ...bytes(512, 'khối × 512 byte', 'số khối'), how: 'Là số khối 512 byte; nhân 512 ra dung lượng.' };
+    case 'gib': return { ...bytes(1073741824, 'GiB', 'số GiB'), how: 'Là số GiB (1 GiB = 1.073.741.824 byte).' };
+    case 'mib32': return { ...bytes(33554432, 'đơn vị 32 MiB', 'số đơn vị'), how: 'Là số đơn vị 32 MiB; nhân 32 MiB ra dung lượng.' };
+    case 'percentRemaining':
+      if (a.raw <= 100) return { value: `${a.raw} %`, sub: 'tuổi thọ còn lại', parts: [[0, 0, 'phần trăm', `${a.raw} %`]], how: 'Là phần trăm tuổi thọ còn lại.' };
+      break;
+    case 'percentUsed':
+      if (a.raw <= 100) return { value: `còn ${100 - a.raw} %`, sub: `đã dùng ${a.raw} %`, parts: [[0, 0, 'đã dùng', `${a.raw} %`]], how: 'Giá trị thô là phần trăm tuổi thọ đã dùng; còn lại = 100 − số đó.' };
+      break;
+    case 'maxAvg':
+      if (!high16 && w(2) <= w(0))
+        return { value: `${num(w(2))} lần`, sub: `trung bình; khối mòn nhất ${num(w(0))} lần`,
+          parts: [[0, 1, 'nhiều nhất', num(w(0))], [2, 3, 'trung bình', num(w(2))]],
+          how: '2 byte thấp là số lần xoá của khối mòn nhất, 2 byte kế tiếp là số lần xoá trung bình.' };
+      break;
+    case 'count': {
+      const unit = info.unit ?? '';
+      // A count wider than 32 bits keeps something of the maker's in the high bytes.
+      if (high16) return { value: `${num(low32)} ${unit}`.trim(), sub: '2 byte cao là của hãng, không tính', parts: [[0, 3, 'số đếm', num(low32)]], how: '4 byte thấp là số đếm; 2 byte cao là của hãng.' };
+      return { value: `${num(a.raw)} ${unit}`.trim(), parts: a.raw ? [[0, 5, 'số đếm', num(a.raw)]] : [], how: 'Là số đếm.' };
+    }
+  }
+  if (a.raw === 0) return { value: '0', parts: [], how: 'Bằng 0.' };
+  if (info.format === 'score') return { value: null, sub: 'xem cột điểm', parts: [], how: 'Hãng không công bố cách ghi giá trị thô của chỉ số này: xem cột điểm.' };
+  if (a.raw < 65536) return { value: num(a.raw), sub: 'ý nghĩa tuỳ hãng', parts: [], how: 'Hãng không công bố cách ghi chỉ số này.' };
+  return { value: null, sub: 'cách ghi riêng của hãng', parts: [], how: 'Hãng ghép nhiều số theo cách riêng và không công bố cách đọc: xem cột điểm.' };
+}
+
+/* The HEX column: the bytes the measured value comes from are bold. */
+function hexCell(raw, parts) {
+  const used = new Map();
+  for (const [lo, hi, label] of parts) for (let i = lo; i <= hi; i++) used.set(i, label);
+  return el('span', { className: 'hexb' }, [5, 4, 3, 2, 1, 0].flatMap((i, k) => [k ? ' ' : null,
+    used.has(i) ? el('b', { title: used.get(i) }, hexByte(bytesOf(raw)[i])) : el('span', {}, hexByte(bytesOf(raw)[i]))]));
+}
+
+/* The 6 bytes in boxes, each group of them named underneath. */
+function byteStrip(raw, parts) {
+  const b = bytesOf(raw);
+  const group = i => parts.find(([lo, hi]) => i >= lo && i <= hi);
+  return el('div', { className: 'bytes' },
+    [5, 4, 3, 2, 1, 0].map(i => el('span', { className: 'b' + (group(i) ? ' on' : ''), style: `grid-column:${6 - i}` }, hexByte(b[i]))),
+    parts.map(([lo, hi, label, value]) => el('span', { className: 'lbl', style: `grid-column:${6 - hi} / ${7 - lo}` }, el('b', {}, value), el('br'), label)));
+}
+
+/* How to read the table, shown with this disk's own numbers. */
+function smartGuide(d) {
+  const known = d.smartThresholdsRead;
+  const parts = [el('div', { className: 'guide' },
+    el('div', {}, el('h4', {}, 'Hiện tại · Tệ nhất · Ngưỡng: điểm do ổ tự chấm'),
+      el('p', {}, 'Mỗi chỉ số được ổ quy ra một điểm, thường bắt đầu từ 100 (có hãng dùng 200 hoặc 253) và càng cao càng tốt. ',
+        el('b', {}, 'Hiện tại'), ' là điểm lúc đọc, ', el('b', {}, 'Tệ nhất'), ' là điểm thấp nhất từng có, ', el('b', {}, 'Ngưỡng'),
+        ' là điểm hãng coi là hỏng. Điểm không phải số đo: điểm 65 không có nghĩa là 65 °C hay 65 lần.'),
+      el('p', { className: 'muted' }, 'Thanh trong cột Hiện tại: phần tô là điểm hiện tại, vạch xám là tệ nhất, vạch đỏ là ngưỡng.')),
+    el('div', {}, el('h4', {}, 'Thô: số đo thật, theo cách ghi của hãng'),
+      el('p', {}, 'Giá trị thô là thứ ổ thật sự đo được, nằm trong 6 byte. Có chỉ số chỉ là một số đếm (số giờ, số lần, số sector). Có chỉ số ghép 2–3 số vào chung 6 byte: đọc liền cả 6 byte thì ra một số rất lớn, không có nghĩa.'),
+      el('p', {}, 'Vì vậy cột ', el('b', {}, 'Số đo'), ' tách ra số thật kèm đơn vị, và trong cột HEX những byte được dùng in đậm. Hai cột DEC, HEX giữ nguyên giá trị để so với CrystalDiskInfo.')),
+    el('div', {}, el('h4', {}, 'Khi nào đáng lo'),
+      el('p', {}, 'Hiện tại hoặc Tệ nhất xuống tới Ngưỡng (khi ngưỡng lớn hơn 0) là hãng coi chỉ số đó đã hỏng.'),
+      el('p', {}, 'Với sector hỏng, sector chờ thay thế, lỗi CRC…, DonO xét số đo thật: con số này lớn hơn 0 hoặc tăng lên là dấu hiệu xấu, dù điểm vẫn cao.')))];
+
+  // Worked examples from this disk: its temperature, and a value that packs several numbers.
+  const temp = d.smart.find(a => a.id === 0xBE && readRaw(a).parts.length > 1) ?? d.smart.find(a => a.id === 0xC2) ?? d.smart.find(a => a.id === 0xBE);
+  const packed = d.smart.find(a => a.id === 0x01 && a.info.format === 'errorsAndOps') ?? d.smart.find(a => a.id === 0x09 && a.raw >= 4294967296);
+  const scores = a => `Hiện tại ${num(a.current)} · Tệ nhất ${num(a.worst)} · Ngưỡng ${known ? num(a.threshold) : '– (chưa đọc được)'} · Thô ${num(a.raw)}`;
+  const example = (a, lines) => {
+    const r = readRaw(a);
+    return el('div', { className: 'example' },
+      el('div', {}, el('b', {}, `Ví dụ trên ổ này: ${hex(a.id)} ${a.info.name}`), el('span', { className: 'muted' }, ' — ', scores(a))),
+      el('p', {}, `Thô ${num(a.raw)} viết ở dạng HEX là ${hexBytes(a.raw)}: mỗi cặp chữ số là một byte. ${r.how}`),
+      r.parts.length ? byteStrip(a.raw, r.parts) : null,
+      lines.map(l => el('p', {}, l)));
+  };
+  const examples = [];
+  if (temp) {
+    const t = bytesOf(temp.raw)[0];
+    const lines = [];
+    if (temp.current + t === 100) {
+      lines.push(`Điểm hiện tại ${temp.current} = 100 − ${t}: hãng quy nhiệt độ ra điểm, ổ càng nóng thì điểm càng thấp. ` +
+        `Theo cách tính đó, điểm tệ nhất ${temp.worst} nghĩa là ổ từng nóng tới ${100 - temp.worst} °C` +
+        (known && temp.threshold > 0 ? `, và ngưỡng ${temp.threshold} ứng với ${100 - temp.threshold} °C.` : '.'));
+    } else if (temp.current === t) {
+      lines.push(`Ở chỉ số này hãng lấy luôn nhiệt độ làm điểm: điểm hiện tại ${temp.current} chính là ${t} °C. Vì thế các cột điểm của chỉ số này không theo quy tắc "càng cao càng tốt".`);
+    } else {
+      lines.push(`Điểm hiện tại ${temp.current} do hãng quy đổi theo cách riêng, không phải nhiệt độ. Nhiệt độ thật là ${t} °C, lấy từ giá trị thô.`);
+    }
+    examples.push(example(temp, lines));
+  }
+  if (packed) {
+    const lines = packed.id === 0x01
+      ? [`Điểm ${packed.current} do hãng tính từ tỉ lệ lỗi trên số lần đọc${known && packed.threshold > 0 ? `; xuống tới ${packed.threshold} mới là hỏng` : ''}. Số lần đọc tăng mãi theo thời gian dùng nên giá trị thô luôn lớn; đó không phải số lỗi.`]
+      : [`Điểm ${packed.current} giảm dần theo số giờ chạy và chỉ để tham khảo.`];
+    examples.push(example(packed, lines));
+  }
+  if (examples.length) parts.push(el('div', { className: 'examples' }, examples));
+  return fold('Cách đọc bảng SMART', parts, { cls: 'group' });
+}
+
+/* What is wrong with one row of the SMART table, or null: the score at the maker's threshold, now or once, or a finding
+   on the counter DonO reads from this attribute (a.role). Only Warning and Critical: the row is marked, the reason written. */
+function smartConcern(d, a) {
+  if (a.isFailing) return { level: 'Critical', text: 'Chạm ngưỡng hỏng' };
+  const first = (...codes) => findings(d, ...codes).find(f => f.severity === 'Warning' || f.severity === 'Critical');
+  let f;
+  switch (a.role) {
+    case 'PowerCycles':
+      if ((f = first('PowerCycledAlone'))) return { level: f.severity, text: `Tự tắt bật ${num(f.count)} lần trong khoảng xét` };
+      if ((f = first('PowerCycledAtRestart'))) return { level: f.severity, text: `${num(f.count)} lần chỉ khớp với khởi động lại` };
+      break;
+    case 'Reallocated': case 'Pending': case 'OfflineUncorrectable': case 'ReportedUncorrectable':
+      f = findings(d, 'SectorsGrowing', 'SectorsPresent').find(x => x.detail === a.role);
+      if (f) return { level: f.severity, text: f.code === 'SectorsGrowing' ? `Tăng từ ${num(f.before)} lên ${num(f.after)}` : 'Lớn hơn 0' };
+      break;
+    case 'CrcErrors':
+      if ((f = first('CrcErrorsGrowing'))) return { level: f.severity, text: `Tăng từ ${num(f.before)} lên ${num(f.after)}` };
+      break;
+    case 'PowerLoss':
+      if ((f = first('PowerLossGrowing'))) return { level: f.severity, text: `Mất điện ${num(f.count)} lần không do cả máy tắt đột ngột` };
+      break;
+    case 'Temperature':
+      if ((f = first('HighTemperature'))) return { level: f.severity, text: `${f.after} °C, cao hơn mức nên dùng` };
+      break;
+  }
+  // smartctl calls it "In_the_past": the worst score once reached the threshold.
+  if (d.smartThresholdsRead && a.threshold > 0 && a.threshold < 0xFE && a.worst <= a.threshold) return { level: 'Warning', text: 'Từng chạm ngưỡng hỏng' };
+  return null;
+}
+
+function smartTable(d) {
+  const known = d.smartThresholdsRead;
+  const rows = d.smart.map(a => {
+    const info = a.info;
+    const r = readRaw(a);
+    const top = Math.max(100, a.current, a.worst, a.threshold) > 200 ? 253 : Math.max(100, a.current, a.worst, a.threshold) > 100 ? 200 : 100;
+    const at = v => `left:${Math.min(98, v / top * 100)}%`;
+    const concern = smartConcern(d, a);
+    return el('tr', { className: concern ? LEVEL[concern.level].cls : null },
+      el('td', { className: 'mono' }, hex(a.id)),
+      el('td', {}, smartTerm(info), statusChip(info.status)),
+      el('td', { className: 'num', title: r.how }, r.value != null ? el('b', {}, r.value) : el('span', { className: 'na' }, '–'),
+        r.sub ? el('div', { className: 'small muted' }, r.sub) : null),
+      el('td', { className: 'num' }, num(a.current), el('div', { className: 'meter score' },
+        el('i', { style: `width:${Math.min(100, a.current / top * 100)}%` }),
+        el('span', { className: 'tick', style: at(a.worst), title: `Tệ nhất ${a.worst}` }),
+        known && a.threshold > 0 ? el('span', { className: 'tick thr', style: at(a.threshold), title: `Ngưỡng ${a.threshold}` }) : null)),
+      el('td', { className: 'num' }, num(a.worst)),
+      el('td', { className: 'num' }, !known ? el('span', { className: 'na', title: 'Cần quyền quản trị để đọc ngưỡng' }, '–')
+        : a.threshold > 0 ? num(a.threshold) : el('span', { className: 'na', title: 'Hãng không đặt ngưỡng cho chỉ số này' }, '0')),
+      el('td', {}, concern ? badge(concern.level, concern.text)
+        : !known ? el('span', { className: 'small muted' }, 'chưa đọc được ngưỡng')
+        : a.threshold > 0 ? el('span', { className: 'small muted' }, `cách ngưỡng ${num(a.current - a.threshold)}`) : el('span', { className: 'small muted' }, 'không có ngưỡng')),
+      el('td', { className: 'num muted' }, num(a.raw)),
+      el('td', { className: 'num mono' }, hexCell(a.raw, r.parts)));
+  });
+  const fam = d.smartFamily;
+  const family = el('p', { className: 'small' + (fam && fam.status !== 'Unverified' ? ' muted' : '') }, fam
+    ? ['Đọc theo bộ dữ liệu của dòng ', el('b', {}, fam.name), ` (mức tin cậy: ${STATUS[fam.status]?.text ?? fam.status}).`,
+        fam.note ? ' ' + fam.note : '', ' Xem ', el('a', { href: '#smart-family-' + fam.id }, 'khác biệt của dòng này'), '.']
+    : ['Chưa có dữ liệu riêng cho dòng ổ ', el('b', {}, d.model), ': DonO đọc theo nghĩa chung của các hãng. Chỉ số đánh dấu “cần chú ý” hoặc “chưa có trong dữ liệu” có thể mang nghĩa khác trên ổ này; cần tham khảo tài liệu của hãng.']);
+  return [
+    family,
+    smartGuide(d),
+    known ? null : el('div', { className: 'note' }, el('p', {},
+      'Không có cột ', term('smart-threshold', 'ngưỡng'), ': Windows chỉ cho đọc ngưỡng hỏng bằng lệnh SMART READ THRESHOLDS qua ', term('pass-through', 'pass-through'),
+      ', và lệnh này cần ', term('elevated', 'quyền quản trị'), '. CrystalDiskInfo luôn chạy với quyền quản trị nên có ngưỡng. Chạy dono-cli trong cửa sổ "Run as administrator" để có cột này.')),
+    el('div', { className: 'scroll' }, el('table', { className: 'smart' },
+      el('thead', {}, el('tr', {}, el('th', {}, 'ID'), el('th', {}, 'Chỉ số'), el('th', { className: 'num' }, term('smart-raw', 'Số đo')),
+        el('th', { className: 'num' }, term('smart-normalized', 'Hiện tại')), el('th', { className: 'num' }, term('smart-normalized', 'Tệ nhất')),
+        el('th', { className: 'num' }, term('smart-threshold', 'Ngưỡng')), el('th', {}, 'Đánh giá'),
+        el('th', { className: 'num' }, term('smart-raw', 'Thô (DEC)')), el('th', { className: 'num' }, term('smart-raw', 'Thô (HEX)')))),
+      el('tbody', {}, rows))),
+  ];
+}
+
+function nvmeTable(n) {
+  const row = (key, label, value) => el('tr', {}, el('td', {}, term(key, label)), el('td', { className: 'num' }, value));
+  return el('div', { className: 'scroll' }, el('table', {}, el('tbody', {},
+    row('nvme-critical-warning', 'Cảnh báo nghiêm trọng', n.criticalWarning ? `mã ${n.criticalWarning}` : 'không có'),
+    row('temperature', 'Nhiệt độ', `${n.temperatureC} °C`),
+    row('nvme-available-spare', 'Dự phòng còn lại', `${n.availableSpare} % (ngưỡng ${n.spareThreshold} %)`),
+    row('nvme-percentage-used', 'Tuổi thọ đã dùng', `${n.percentageUsed} %`),
+    row('power-cycles', 'Số lần bật/tắt', num(n.powerCycles)),
+    row('power-on-hours', 'Giờ chạy', num(n.powerOnHours)),
+    row('power-off-retracts', 'Tắt đột ngột (unsafe shutdowns)', num(n.unsafeShutdowns)),
+    row('nvme-media-errors', 'Lỗi toàn vẹn dữ liệu', num(n.mediaErrors)),
+    row('nvme-error-log', 'Mục nhật ký lỗi', num(n.errorLogEntries)))));
+}
+
+/* ---------- The machine ---------- */
+/* One mark per power event: each kind has its own colour and its own shape, so the chart also reads without colour. */
+function marker(kind, x, y, r = 5) {
+  const p = powerInfo(kind);
+  const paint = { fill: p.color, stroke: 'var(--surface)', 'stroke-width': 1.5 };
+  switch (p.shape) {
+    case 'up': return sv('polygon', { points: `${x},${y - r * 1.25} ${x + r * 1.2},${y + r * 0.9} ${x - r * 1.2},${y + r * 0.9}`, ...paint });
+    case 'up-open': {
+      // Hollow: the same start of Windows as a boot, without the machine being switched off.
+      const points = `${x},${y - r * 1.1} ${x + r * 1.05},${y + r * 0.8} ${x - r * 1.05},${y + r * 0.8}`;
+      return sv('g', {}, sv('polygon', { points, fill: 'none', stroke: 'var(--surface)', 'stroke-width': 4.5, 'stroke-linejoin': 'round' }),
+        sv('polygon', { points, fill: 'var(--surface)', stroke: p.color, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+    }
+    case 'diamond': return sv('polygon', { points: `${x},${y - r * 1.3} ${x + r * 1.1},${y} ${x},${y + r * 1.3} ${x - r * 1.1},${y}`, ...paint });
+    case 'square': return sv('rect', { x: x - r * 0.9, y: y - r * 0.9, width: r * 1.8, height: r * 1.8, ...paint });
+    case 'cross': {
+      const d = `M${x - r},${y - r}L${x + r},${y + r}M${x + r},${y - r}L${x - r},${y + r}`;
+      return sv('g', {}, sv('path', { d, stroke: 'var(--surface)', 'stroke-width': 5.5, 'stroke-linecap': 'round' }),
+        sv('path', { d, stroke: p.color, 'stroke-width': 2.75, 'stroke-linecap': 'round' }));
+    }
+    default: return sv('circle', { cx: x, cy: y, r, ...paint });
+  }
+}
+const markerIcon = kind => sv('svg', { class: 'ev-icon', width: 14, height: 14, viewBox: '0 0 14 14', 'aria-hidden': 'true' }, marker(kind, 7, 7, 4.5));
+
+/* Days across, hours of the day up (0h at the bottom, 24h at the top): each event sits at the day and the time it happened. */
+function powerTimeline(width) {
+  const m = { l: 46, r: 12, t: 10, b: 28 }, ph = 312;
+  const h = m.t + ph + m.b, cw = (width - m.l - m.r) / days.length;
+  const Y = minutes => m.t + ph - minutes / 1440 * ph;
+  const root = sv('svg', { width, height: h, viewBox: `0 0 ${width} ${h}`, role: 'img' });
+  for (let hour = 0; hour <= 24; hour += 3) {
+    root.append(sv('line', { class: hour % 6 ? 'grid' : 'axis', x1: m.l, x2: width - m.r, y1: Y(hour * 60), y2: Y(hour * 60) }));
+    if (hour % 6 === 0) root.append(sv('text', { x: m.l - 8, y: Y(hour * 60) + 4, 'text-anchor': 'end' }, `${pad(hour)}h`));
+  }
+  const every = Math.max(1, Math.ceil(44 / cw));
+  days.forEach((day, i) => {
+    if (i % every) return;
+    const x = m.l + cw * i + cw / 2;
+    root.append(sv('line', { class: 'grid', x1: x, x2: x, y1: m.t, y2: m.t + ph }), sv('text', { x, y: h - 9, 'text-anchor': 'middle' }, dayLabel(day)));
+  });
+  const column = new Map(days.map((d, i) => [d, i]));
+  const order = ['Sleep', 'Shutdown', 'Resume', 'Restart', 'Boot', 'UnexpectedShutdown'];
+  const drawn = [...powerEvents].sort((a, b) => (order.indexOf(a.kind) + 1 || 9) - (order.indexOf(b.kind) + 1 || 9));
+  for (const p of drawn) {
+    const i = column.get(localDay(p.at));
+    if (i === undefined) continue;
+    const x = m.l + cw * i + cw / 2, y = Y(p.at.getHours() * 60 + p.at.getMinutes());
+    root.append(marker(p.kind, x, y));
+    const hit = sv('circle', { class: 'hit', cx: x, cy: y, r: 10 });
+    hit.addEventListener('pointermove', e => showTip(hit, [el('div', { className: 't-head' }, markerIcon(p.kind), powerInfo(p.kind).name), el('div', {}, fmtTime(p.at))], e.clientX, e.clientY));
+    hit.addEventListener('pointerleave', () => hideTip(hit));
+    root.append(hit);
+  }
+  return root;
+}
+
+function machineSection() {
+  const kinds = [...new Set(powerEvents.map(p => p.kind))].sort((a, b) => (Object.keys(POWER).indexOf(a) + 1 || 9) - (Object.keys(POWER).indexOf(b) + 1 || 9));
+  const legend = kinds.map(k => el('span', {}, markerIcon(k), powerInfo(k).term ? term(powerInfo(k).term, powerInfo(k).name) : powerInfo(k).name,
+    ` (${num(powerEvents.filter(p => p.kind === k).length)})`));
+  const table = el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Thời điểm'), el('th', {}, 'Sự kiện'))),
+    el('tbody', {}, powerEvents.map(p => el('tr', { className: powerInfo(p.kind).bad ? 'bad' : null },
+      el('td', {}, fmtTime(p.at)), el('td', {}, markerIcon(p.kind), powerInfo(p.kind).bad ? el('b', {}, powerInfo(p.kind).name) : powerInfo(p.kind).name)))));
+  return el('section', { className: 'part', id: 'machine' },
+    el('h2', {}, 'Toàn máy'),
+    el('p', { className: 'muted' }, 'Những gì ảnh hưởng tới mọi ổ: card điều khiển, các lần máy tắt đột ngột, và giới hạn của nhật ký Windows.'),
+    machineList(false),
+    kinds.length ? chartBox('Lịch bật, tắt và ngủ của máy',
+      'Trục ngang là ngày, trục dọc là giờ trong ngày (0h ở dưới, 24h ở trên). Mỗi lần bật máy (▲) hoặc thức dậy làm bộ đếm bật/tắt của mọi ổ tăng 1; ' +
+      'khởi động lại (△) thường không làm tăng vì nguồn máy vẫn bật. Windows ghi lần tắt đột ngột vào lúc máy khởi động sau đó, nên ✖ thường nằm cạnh ▲ của lần đó.',
+      legend, powerTimeline, table) : null);
+}
+
+/* ---------- SMART dataset, for the glossary: common meanings, what differs by kind and family, and the sources. ---------- */
+function smartGlossary() {
+  const cat = data.smartCatalog;
+  const meaning = a => [a.text ?? TERMS[a.term]?.short ?? '', a.note ? el('div', { className: 'small muted' }, a.note) : null];
+  const sure = a => [STATUS[a.status]?.text ?? a.status, a.sources?.length ? el('div', { className: 'small muted' }, sourceList(a.sources)) : null];
+  const table = (rows, ids) => el('div', { className: 'scroll' }, el('table', {},
+    el('thead', {}, el('tr', {}, el('th', {}, 'ID'), el('th', {}, 'Tên'), el('th', {}, 'Ý nghĩa'), el('th', {}, 'Mức tin cậy · nguồn'))),
+    el('tbody', {}, rows.map(a => el('tr', ids ? { id: 'smart-' + hex(a.id) } : {},
+      el('td', { className: 'mono' }, `${hex(a.id)} (${a.id})`), el('td', {}, a.term ? term(a.term, a.name) : a.name, statusChip(a.status)),
+      el('td', {}, meaning(a)), el('td', { className: 'small' }, sure(a)))))));
+  const legend = el('div', { className: 'note' }, el('p', {}, 'Mức tin cậy của mỗi mục: ',
+    Object.entries(STATUS).map(([k, v], i) => [i ? '; ' : '', el('b', {}, v.text), ': ', v.long.charAt(0).toLowerCase() + v.long.slice(1).replace(/\.$/, '')]), '.'));
+  const kindName = { HardDisk: 'Ổ cứng cơ', Ssd: 'SSD (SATA)' };
+  const common = [legend,
+    el('p', { className: 'muted small' }, 'Nghĩa chung của mỗi chỉ số. Dòng ổ có cách ghi riêng thì xem mục “Chỉ số SMART theo hãng và dòng ổ”; chỉ số không có trong bảng là chưa có trong dữ liệu.'),
+    table(cat.common, true),
+    Object.entries(cat.kinds).map(([k, rows]) => [el('h4', {}, `Khác trên ${(kindName[k] ?? k).toLowerCase()}`), table(rows, false)])];
+  const role = { PowerLoss: 'Mất điện đột ngột', CrcErrors: 'Lỗi truyền (CRC)', PowerOnHours: 'Giờ chạy', Temperature: 'Nhiệt độ', Reallocated: 'Sector đã thay thế', Pending: 'Sector chờ thay thế' };
+  const families = [el('p', { className: 'muted small' }, 'DonO nhận dòng ổ theo tên model (ổ sau card SAS chỉ trả về 16 ký tự đầu). Dòng nào không có ở đây được đọc theo nghĩa chung. Mỗi dòng chỉ liệt kê chỉ số khác với nghĩa chung.'),
+    cat.families.map(f => el('div', { className: 'family', id: 'smart-family-' + f.id },
+      el('h4', {}, f.name, el('span', { className: 'muted small' }, ` · ${f.vendor}`), statusChip(f.status)),
+      el('p', { className: 'small' }, el('b', {}, 'Áp dụng cho: '), f.covers, f.base ? [' Dựa trên dòng ', el('a', { href: '#smart-family-' + f.base }, cat.families.find(o => o.id === f.base)?.name ?? f.base), '.'] : null),
+      el('p', { className: 'small' }, el('b', {}, 'Mức tin cậy: '), STATUS[f.status]?.text ?? f.status, f.sources.length ? ` · nguồn: ${sourceList(f.sources)}` : ' · không có tài liệu của hãng'),
+      f.note ? el('p', { className: 'small' }, f.note) : null,
+      Object.entries(f.roles ?? {}).map(([r, list]) => el('p', { className: 'small' }, el('b', {}, `${role[r] ?? r}: `),
+        list.length ? `đọc ở ${list.map(hex).join(', ')}` : 'dòng ổ này không có chỉ số nào để DonO theo dõi')),
+      f.attributes.length ? table(f.attributes, false) : null))];
+  const kindText = { vendor: 'tài liệu của hãng', reference: 'tài liệu tham khảo', observed: 'số đo trên ổ thật' };
+  const sources = [el('ul', { className: 'sources' }, cat.sources.map(x => el('li', {},
+    x.url ? el('a', { href: x.url, target: '_blank', rel: 'noopener' }, x.title) : x.title,
+    el('span', { className: 'muted small' }, ` · ${kindText[x.kind] ?? x.kind}`), x.note ? el('div', { className: 'small muted' }, x.note) : null)))];
+  return { common, families, sources, count: cat.common.length, familyCount: cat.families.length, sourceCount: cat.sources.length };
+}
+
+/* ---------- Glossary: folded by default; a link to a term opens it there. ---------- */
+function glossarySection() {
+  const groups = [];
+  for (const g of GLOSSARY) {
+    if (g.group) { groups.push({ title: g.group, entries: [] }); continue; }
+    groups.at(-1).entries.push(el('div', { className: 'entry', id: 'g-' + g.key },
+      el('dt', {}, g.name, g.en && g.en !== g.name ? el('span', { className: 'en' }, g.en) : null),
+      el('dd', {}, el('p', {}, g.short), (g.long || '').split('\n\n').filter(Boolean).map(p => el('p', {}, p)))));
+  }
+  const rules = el('div', { className: 'scroll' }, el('table', {},
+    el('thead', {}, el('tr', {}, el('th', {}, 'Cảnh báo'), el('th', {}, 'Mức'), el('th', {}, 'Khi nào DonO báo'))),
+    el('tbody', {}, data.rules.map(r => el('tr', { id: 'rule-' + r.code },
+      el('td', {}, term(r.term, r.title)), el('td', {}, el('div', { className: 'rule-levels' }, r.levels.map(l => badge(l, LEVEL[l]?.text ?? l)))), el('td', {}, r.condition))))));
+  const smart = smartGlossary();
+  const total = groups.reduce((s, g) => s + g.entries.length, 0);
+  return el('section', { className: 'part', id: 'glossary' },
+    fold('Giải thích thuật ngữ', [
+      el('p', { className: 'muted' }, 'Mọi chữ có gạch chân chấm trong báo cáo đều dẫn tới đây. Dùng nút Quay lại của trình duyệt để trở về chỗ đang đọc.'),
+      fold('Các loại cảnh báo DonO kiểm tra', [
+        el('p', { className: 'muted small' }, 'Toàn bộ các cảnh báo DonO có thể đưa ra, không chỉ những cảnh báo có trên máy này. Mỗi câu cảnh báo trong báo cáo do chương trình ghép từ mẫu câu của loại đó với số liệu đọc được.'),
+        rules], { open: false, cls: 'group', count: `${data.rules.length} loại` }),
+      groups.map(g => fold(g.title, el('dl', {}, g.entries), { open: false, cls: 'group', count: `${g.entries.length} mục` })),
+      fold('Các chỉ số SMART thường gặp', smart.common, { open: false, cls: 'group', count: `${smart.count} chỉ số` }),
+      fold('Chỉ số SMART theo hãng và dòng ổ', smart.families, { open: false, cls: 'group', count: `${smart.familyCount} dòng ổ` }),
+      fold('Nguồn tài liệu về chỉ số SMART', smart.sources, { open: false, cls: 'group', count: `${smart.sourceCount} nguồn` }),
+    ], { open: false, cls: 'big', count: `${total} thuật ngữ` }));
+}
+
+render();
+</script>
+</body>
+</html>

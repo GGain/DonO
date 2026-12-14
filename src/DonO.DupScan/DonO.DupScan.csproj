@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Duplicate finder: files, folders and git clones, with an HTML report that suggests what to keep (docs/dupscan).
+    Read-only: it never deletes or moves anything. No UI dependency, so the CLI and later the GUI both use it.
+    It knows nothing about disk health; the caller passes what the disk check found (DriveHealth).
+  -->
+  <PropertyGroup>
+    <RootNamespace>DonO.DupScan</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DonO.Native\DonO.Native.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Reporting\report.html" LogicalName="DonO.DupScan.report.html" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DonO.DupScan.Tests" />
+  </ItemGroup>
+</Project>

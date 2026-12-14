@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What both front-ends (dono-cli.exe, DonO.exe) run: the disk check and the duplicate scan, their reports and wording. -->
+  <PropertyGroup>
+    <RootNamespace>DonO.Workflows</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DonO.Core\DonO.Core.csproj" />
+    <ProjectReference Include="..\DonO.DupScan\DonO.DupScan.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Disks\disks-report.html" LogicalName="disks-report.html" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DonO.Workflows.Tests" />
+  </ItemGroup>
+</Project>

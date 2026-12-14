@@ -1,0 +1,56 @@
+name: Báo lỗi
+description: Dọn Ổ chạy sai, bị treo, báo lỗi, hoặc xóa nhầm dữ liệu
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cảm ơn bạn đã báo lỗi!
+        **Nếu là lỗ hổng bảo mật**, đừng báo ở đây: hãy làm theo hướng dẫn trong tệp `SECURITY.md` ở thư mục gốc của repo.
+        **Nếu Dọn Ổ đã xóa nhầm dữ liệu**, hãy kiểm tra Khu cách ly trước: dữ liệu có thể vẫn khôi phục được.
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Mức độ
+      options:
+        - Xóa nhầm dữ liệu
+        - Chạy sai / báo lỗi
+        - Giao diện / câu chữ khó hiểu
+        - Khác
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Phiên bản Dọn Ổ
+      placeholder: "Ví dụ: 0.1.0 (xem trong Cài đặt hoặc chạy `dono-cli version`)"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Phiên bản Windows
+      placeholder: "Ví dụ: Windows 11 24H2"
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: Chuyện gì đã xảy ra?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Các bước để tái hiện
+      placeholder: |
+        1. Mở Dọn Ổ
+        2. Bấm ...
+  - type: textarea
+    id: expected
+    attributes:
+      label: Bạn mong đợi điều gì?
+  - type: textarea
+    id: logs
+    attributes:
+      label: Nhật ký (tùy chọn)
+      description: Trích đoạn liên quan trong `%LOCALAPPDATA%\DonO\history.jsonl` hoặc thư mục `journal`. Nhật ký có chứa đường dẫn trên máy bạn, hãy xem lại trước khi dán.
+      render: text

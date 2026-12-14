@@ -1,0 +1,552 @@
+{
+  "about": "Nghĩa của các chỉ số SMART (ATA) theo hãng và dòng ổ. Cách đọc: docs/disks/SMART-ATTRIBUTES.md. Mỗi mục ghi mức tin cậy (status) và nguồn (sources); mục nào chưa có ở đây thì DonO ghi là chưa có dữ liệu.",
+  "sources": {
+    "wikipedia": {
+      "title": "Wikipedia – S.M.A.R.T., mục “Known ATA S.M.A.R.T. attributes”",
+      "url": "https://en.wikipedia.org/wiki/Self-Monitoring,_Analysis_and_Reporting_Technology",
+      "kind": "reference"
+    },
+    "smartmontools": {
+      "title": "smartmontools – drivedb.h, bảng chỉ số theo dòng ổ",
+      "url": "https://github.com/smartmontools/smartmontools/blob/master/smartmontools/drivedb.h",
+      "kind": "reference"
+    },
+    "wd-12163": {
+      "title": "WD Support – thuộc tính S.M.A.R.T. của ổ cứng SATA WD (a_id 12163)",
+      "url": "https://support-en.wd.com/app/answers/detail/a_id/12163",
+      "kind": "vendor"
+    },
+    "wd-4192": {
+      "title": "WD Support – giải thích S.M.A.R.T. (a_id 4192)",
+      "url": "https://support-en.wd.com/app/answers/detail/a_id/4192",
+      "kind": "vendor"
+    },
+    "micron-tn-fd-22": {
+      "title": "Micron TN-FD-22 Rev. E – Client SATA SSD SMART Attribute Reference",
+      "url": "https://mitmachim.top/assets/uploads/files/1625487710422-tnfd22_client_ssd_smart_attributes.pdf",
+      "kind": "vendor",
+      "note": "Tài liệu kỹ thuật của Micron; bản PDF lấy từ một trang chia sẻ."
+    },
+    "kingston-mkp-306": {
+      "title": "Kingston MKP-306.2 – SMART Attribute Details (SSD dùng SandForce SF-2000)",
+      "url": "https://media.kingston.com/support/downloads/mkp_306_smart_attribute.pdf",
+      "kind": "vendor"
+    },
+    "gist-he8": {
+      "title": "Bảng SMART của hai ổ HGST He8 HUH728080ALE600 (gist của johnlettman)",
+      "url": "https://gist.github.com/johnlettman/502f5972240cbc40324eb51467dca218",
+      "kind": "observed"
+    },
+    "ccw-dt01": {
+      "title": "Computing Classics Wiki – TOSHIBA DT01ACA300",
+      "url": "https://ccw.freosanstudios.com/w/index.php/TOSHIBA_DT01ACA300",
+      "kind": "reference",
+      "note": "Chỉ đọc được đoạn trích qua máy tìm kiếm, trang bị chặn; một nguồn duy nhất."
+    },
+    "techpowerup-exceria": {
+      "title": "TechPowerUp SSD Database – KIOXIA EXCERIA SATA",
+      "kind": "reference",
+      "note": "Ghi bộ điều khiển Phison S11; chưa đối chiếu với KIOXIA."
+    },
+    "dono-observed": {
+      "title": "Số đo DonO đọc trên ổ thật khi lập bảng",
+      "kind": "observed",
+      "note": "HGST HUS728T8TALE6L4 ×2, WUH721818ALE6L4 ×2, TOSHIBA DT01ACA100, TEAM T253LE120G, Seagate ST1000LM035, ST2000DM008."
+    }
+  },
+
+  "generic": {
+    "roles": {
+      "powerOnHours": ["09"],
+      "powerCycles": ["0C"],
+      "reallocated": ["05"],
+      "pending": ["C5"],
+      "offlineUncorrectable": ["C6"],
+      "reportedUncorrectable": ["BB"],
+      "crcErrors": ["C7"],
+      "powerLoss": ["C0"],
+      "temperature": ["C2", "BE"]
+    },
+    "attributes": {
+      "01": { "name": "Tỉ lệ lỗi đọc", "text": "Tần suất lỗi khi đọc bề mặt, do hãng quy ra điểm. Giá trị thô mỗi hãng ghi một kiểu (có hãng ghi gộp cả số lần đọc), nên chủ yếu xem cột điểm.", "format": "score", "status": "common", "sources": ["wikipedia", "smartmontools"] },
+      "02": { "name": "Hiệu năng truyền", "text": "Hiệu năng đọc/ghi tổng thể do hãng tự đánh giá; chỉ xem cột điểm.", "format": "score", "status": "common", "sources": ["wikipedia"] },
+      "03": { "name": "Thời gian quay lên tốc độ", "text": "Thời gian đĩa quay từ lúc đứng yên tới tốc độ làm việc. Tăng dần có thể do motor hoặc nguồn điện yếu.", "format": "spinUp", "status": "common", "sources": ["wikipedia"] },
+      "04": { "name": "Số lần quay/dừng đĩa", "text": "Số lần đĩa quay lên rồi dừng, kể cả khi tiết kiệm điện.", "format": "count", "unit": "lần", "status": "common", "sources": ["wikipedia"] },
+      "05": { "name": "Sector đã thay thế", "term": "reallocated", "format": "count", "unit": "sector", "status": "common", "sources": ["wikipedia", "smartmontools"] },
+      "07": { "name": "Tỉ lệ lỗi tìm vị trí", "text": "Tần suất lỗi khi đầu đọc tìm tới rãnh cần đọc, do hãng quy ra điểm. Giá trị thô mỗi hãng ghi một kiểu, nên chủ yếu xem cột điểm.", "format": "score", "status": "common", "sources": ["wikipedia"] },
+      "08": { "name": "Hiệu năng tìm vị trí", "text": "Tốc độ tìm vị trí trung bình do hãng đánh giá; chỉ xem cột điểm.", "format": "score", "status": "common", "sources": ["wikipedia"] },
+      "09": { "name": "Giờ chạy", "term": "power-on-hours", "format": "hours", "status": "common", "sources": ["wikipedia", "smartmontools"], "note": "Đa số hãng đếm giờ; theo Wikipedia, vài đời ổ đếm phút hoặc giây." },
+      "0A": { "name": "Số lần quay lại", "text": "Số lần phải thử quay đĩa lại vì lần đầu không đạt tốc độ. Lớn hơn 0 thường do motor hoặc nguồn.", "format": "count", "unit": "lần", "status": "common", "sources": ["wikipedia"] },
+      "0B": { "name": "Số lần hiệu chỉnh lại", "text": "Số lần ổ phải hiệu chỉnh lại đầu đọc.", "format": "count", "unit": "lần", "status": "common", "sources": ["wikipedia"] },
+      "0C": { "name": "Số lần bật/tắt", "term": "power-cycles", "format": "count", "unit": "lần", "status": "common", "sources": ["wikipedia", "smartmontools"] },
+      "0D": { "name": "Lỗi đọc mềm", "text": "Lỗi đọc chưa sửa được và đã báo về máy (tuỳ hãng); chỉ xem cột điểm.", "format": "score", "status": "common", "sources": ["wikipedia"] },
+      "16": { "name": "Mức khí heli", "text": "Chỉ có ở ổ nạp khí heli (HGST/WD He). Điểm 100 là còn đủ heli; điểm giảm nghĩa là heli đang thoát ra, ổ sẽ hỏng dần.", "format": "score", "status": "common", "sources": ["wikipedia", "smartmontools"] },
+      "A8": { "name": "Lỗi đường truyền SATA (tuỳ hãng)", "text": "Trên nhiều SSD, đếm lỗi đường truyền SATA ở tầng vật lý.", "format": "count", "unit": "lỗi", "status": "unverified", "sources": ["smartmontools"] },
+      "AA": { "name": "Khối dự phòng (tuỳ hãng)", "text": "Khối nhớ dự phòng để thay khối hỏng; còn lại hay đã dùng, và cách ghi giá trị thô, tuỳ hãng.", "format": "vendor", "status": "unverified", "sources": ["wikipedia", "smartmontools"] },
+      "AB": { "name": "Lỗi ghi flash", "text": "Số lần ghi (program) vào chip nhớ thất bại.", "format": "count", "unit": "lỗi", "status": "common", "sources": ["wikipedia", "micron-tn-fd-22"] },
+      "AC": { "name": "Lỗi xoá flash", "text": "Số lần xoá khối nhớ thất bại.", "format": "count", "unit": "lỗi", "status": "common", "sources": ["wikipedia", "micron-tn-fd-22"] },
+      "AD": { "name": "Mức hao mòn (tuỳ hãng)", "text": "Số lần xoá trung bình của các khối nhớ, hoặc chỉ số hao mòn, tuỳ hãng.", "format": "vendor", "status": "unverified", "sources": ["wikipedia"] },
+      "AE": { "name": "Mất điện đột ngột", "term": "power-off-retracts", "text": "Số lần SSD bị cắt điện khi máy chưa báo trước (chưa gửi lệnh tắt an toàn).", "format": "count", "unit": "lần", "status": "common", "sources": ["wikipedia", "micron-tn-fd-22", "kingston-mkp-306"] },
+      "B1": { "name": "Hao mòn (tuỳ hãng)", "text": "Samsung dùng ID này cho số lần xoá ghi trung bình; SandForce dùng cho độ chênh hao mòn giữa các khối.", "format": "vendor", "status": "unverified", "sources": ["wikipedia", "smartmontools"] },
+      "B4": { "name": "Khối dự phòng chưa dùng", "text": "Số khối nhớ dự phòng còn lại để thay khối hỏng.", "format": "count", "unit": "khối", "status": "common", "sources": ["wikipedia", "micron-tn-fd-22"] },
+      "B7": { "name": "Hạ tốc độ SATA (tuỳ hãng)", "text": "Số lần đường truyền SATA phải hạ tốc độ (Micron, Seagate), hoặc số khối hỏng phát sinh khi chạy (Samsung), tuỳ hãng.", "format": "count", "unit": "lần", "status": "common", "sources": ["wikipedia", "smartmontools"] },
+      "B8": { "name": "Lỗi kiểm tra dữ liệu nội bộ", "text": "Dữ liệu bị sai khi đi qua bộ nhớ đệm bên trong ổ (end-to-end error). Lớn hơn 0 là đáng lo.", "format": "count", "unit": "lỗi", "status": "common", "sources": ["wikipedia"] },
+      "BB": { "name": "Lỗi đọc không sửa được", "term": "reported-uncorrectable", "format": "count", "unit": "lỗi", "status": "common", "sources": ["wikipedia"] },
+      "BC": { "name": "Lệnh quá thời gian", "text": "Số lệnh bị huỷ vì ổ không trả lời kịp. Thường đi kèm mất điện hoặc cáp kém.", "format": "timeouts", "status": "common", "sources": ["wikipedia", "smartmontools"] },
+      "BD": { "name": "Đầu ghi lệch độ cao khi ghi", "text": "Khi đĩa quay, đầu ghi lơ lửng trên mặt đĩa ở độ cao vài nanomet nhờ lớp đệm khí. Cảm biến đo khoảng cách này; nếu đầu ghi bị đẩy lên quá khoảng an toàn trong lúc ghi (thường do rung, va đập), ổ dừng ghi rồi ghi lại hoặc chuyển dữ liệu sang chỗ khác. Đây là độ cao, không phải tốc độ. Vài lần là bình thường; tăng nhanh thì nên xem lại rung động và cách gắn ổ.", "format": "count", "unit": "lần", "status": "common", "sources": ["wikipedia"], "note": "Có trên phần lớn ổ Seagate và một số ổ WD." },
+      "BE": { "name": "Nhiệt độ luồng gió", "term": "temperature", "text": "Nhiệt độ đo ở luồng gió trong ổ. Có hãng ghi 100 − nhiệt độ ở cột điểm, có hãng ghi thẳng nhiệt độ.", "format": "temperature", "status": "common", "sources": ["wikipedia", "smartmontools"] },
+      "BF": { "name": "Lỗi do rung/sốc", "text": "Số lần ổ ghi nhận rung hoặc va đập.", "format": "count", "unit": "lần", "status": "common", "sources": ["wikipedia"] },
+      "C0": { "name": "Tắt nguồn đột ngột", "term": "power-off-retracts", "format": "count", "unit": "lần", "status": "common", "sources": ["wikipedia", "smartmontools"], "note": "Có ổ dùng ID này cho việc khác: ổ HGST/WD Ultrastar và Toshiba DT01 ghi ở đây đúng con số của C1." },
+      "C1": { "name": "Số lần nạp/thu đầu đọc", "text": "Số lần đầu đọc được đưa ra khỏi mặt đĩa về chỗ đỗ (để tiết kiệm điện) rồi nạp lại. Hãng đặt giới hạn thiết kế, thường vài trăm nghìn lần.", "format": "count", "unit": "lần", "status": "common", "sources": ["wikipedia"] },
+      "C2": { "name": "Nhiệt độ", "term": "temperature", "format": "temperature", "status": "common", "sources": ["wikipedia", "smartmontools"] },
+      "C3": { "name": "Lỗi ECC đã sửa", "text": "Số lỗi đọc mà mã sửa lỗi của ổ đã sửa được; cách ghi giá trị thô tuỳ hãng.", "format": "vendor", "status": "common", "sources": ["wikipedia"] },
+      "C4": { "name": "Số lần thay sector", "text": "Số lần ổ chuyển dữ liệu sang sector dự phòng.", "format": "count", "unit": "lần", "status": "common", "sources": ["wikipedia"] },
+      "C5": { "name": "Sector chờ thay thế", "term": "pending", "format": "count", "unit": "sector", "status": "common", "sources": ["wikipedia"] },
+      "C6": { "name": "Sector hỏng không sửa được", "term": "offline-uncorrectable", "format": "count", "unit": "sector", "status": "common", "sources": ["wikipedia"] },
+      "C7": { "name": "Lỗi truyền dữ liệu (CRC)", "term": "crc-errors", "format": "count", "unit": "lỗi", "status": "common", "sources": ["wikipedia"] },
+      "C8": { "name": "Tỉ lệ lỗi ghi", "text": "Tần suất lỗi khi ghi (tuỳ hãng); chỉ xem cột điểm.", "format": "score", "status": "common", "sources": ["wikipedia"] },
+      "C9": { "name": "Lỗi đọc mềm (tuỳ hãng)", "text": "Lỗi đọc mềm hoặc số lần đầu đọc chạm vật lạ (TA), tuỳ hãng; chỉ xem cột điểm.", "format": "score", "status": "common", "sources": ["wikipedia"] },
+      "CA": { "name": "Đánh dấu địa chỉ / tuổi thọ (tuỳ hãng)", "text": "Trên ổ cứng cơ: lỗi đánh dấu địa chỉ dữ liệu. Trên SSD Micron/Crucial: phần trăm tuổi thọ.", "format": "vendor", "status": "unverified", "sources": ["wikipedia"] },
+      "DA": { "name": "Lỗi CRC (SSD, tuỳ hãng)", "text": "Trên một số SSD, đếm lỗi truyền dữ liệu.", "format": "count", "unit": "lỗi", "status": "unverified", "sources": ["smartmontools"] },
+      "DC": { "name": "Độ lệch đĩa", "text": "Độ lệch của đĩa so với trục quay, thường do va đập.", "format": "score", "status": "common", "sources": ["wikipedia"] },
+      "DD": { "name": "Lỗi do va đập (G-sense)", "text": "Số lỗi do va đập hoặc rung từ bên ngoài.", "format": "count", "unit": "lần", "status": "common", "sources": ["wikipedia"] },
+      "DE": { "name": "Giờ đầu đọc nằm trên mặt đĩa", "text": "Thời gian đầu đọc ở trạng thái đã nạp, nằm trên mặt đĩa.", "format": "hours", "status": "common", "sources": ["wikipedia"] },
+      "DF": { "name": "Số lần nạp lại đầu đọc", "text": "Số lần phải thử nạp đầu đọc lại.", "format": "count", "unit": "lần", "status": "common", "sources": ["wikipedia"] },
+      "E0": { "name": "Ma sát khi nạp đầu đọc", "text": "Lực cản cơ học khi nạp đầu đọc; chỉ xem cột điểm.", "format": "score", "status": "common", "sources": ["wikipedia"] },
+      "E1": { "name": "Nạp/thu đầu đọc hoặc dữ liệu ghi (tuỳ hãng)", "text": "Vài ổ cứng cơ đếm lần nạp/thu đầu đọc ở đây thay vì C1; SSD Intel đếm dữ liệu máy đã ghi (đơn vị 32 MiB).", "format": "vendor", "status": "unverified", "sources": ["wikipedia", "smartmontools"] },
+      "E6": { "name": "Đầu từ / bảo vệ tuổi thọ (tuỳ hãng)", "text": "Ổ cứng cơ: biên độ tín hiệu đầu từ. SSD: trạng thái bảo vệ tuổi thọ. Tuỳ hãng.", "format": "vendor", "status": "unverified", "sources": ["wikipedia"] },
+      "E7": { "name": "Tuổi thọ còn lại / nhiệt độ (tuỳ hãng)", "text": "Trên SSD thường là phần trăm tuổi thọ còn lại (100 là mới, 10 là nên thay); trên một số ổ là nhiệt độ.", "format": "vendor", "status": "unverified", "sources": ["wikipedia"] },
+      "E8": { "name": "Dự phòng / độ bền còn lại (tuỳ hãng)", "text": "Phần dự phòng hoặc độ bền ghi còn lại, tuỳ hãng.", "format": "vendor", "status": "unverified", "sources": ["wikipedia"] },
+      "E9": { "name": "Hao mòn / giờ chạy (tuỳ hãng)", "text": "Trên SSD thường là chỉ số hao mòn (Intel: điểm giảm từ 100 xuống 1); trên một số ổ là giờ chạy.", "format": "vendor", "status": "unverified", "sources": ["wikipedia", "smartmontools"] },
+      "F0": { "name": "Giờ đầu đọc làm việc", "text": "Tổng thời gian đầu đọc nằm trên mặt đĩa để đọc hoặc ghi, không tính lúc đầu đọc đỗ ngoài mặt đĩa; thường nhỏ hơn Giờ chạy.", "format": "hours", "status": "common", "sources": ["wikipedia", "smartmontools"], "note": "Ổ Fujitsu dùng ID này cho tỉ lệ lỗi truyền." },
+      "F1": { "name": "Tổng dữ liệu đã ghi", "text": "Tổng dữ liệu ổ đã ghi; đơn vị tuỳ hãng (khối 512 byte, GiB hoặc 32 MiB).", "format": "vendor", "status": "unverified", "sources": ["wikipedia", "smartmontools"] },
+      "F2": { "name": "Tổng dữ liệu đã đọc", "text": "Tổng dữ liệu ổ đã đọc; đơn vị tuỳ hãng (khối 512 byte, GiB hoặc 32 MiB).", "format": "vendor", "status": "unverified", "sources": ["wikipedia", "smartmontools"] },
+      "FA": { "name": "Lỗi đọc phải thử lại", "text": "Số lần đọc lỗi phải thử lại.", "format": "count", "unit": "lỗi", "status": "common", "sources": ["wikipedia"] },
+      "FE": { "name": "Bảo vệ khi rơi", "text": "Số lần cảm biến rơi tự do kích hoạt (ổ laptop).", "format": "count", "unit": "lần", "status": "common", "sources": ["wikipedia"] }
+    }
+  },
+
+  "kinds": {
+    "HardDisk": {
+      "attributes": {
+        "F1": { "name": "Tổng dữ liệu đã ghi", "text": "Số khối 512 byte ổ đã ghi.", "format": "lba", "status": "common", "sources": ["smartmontools"] },
+        "F2": { "name": "Tổng dữ liệu đã đọc", "text": "Số khối 512 byte ổ đã đọc.", "format": "lba", "status": "common", "sources": ["smartmontools"] }
+      }
+    },
+    "Ssd": {
+      "roles": {
+        "powerLoss": ["AE", "C0"]
+      },
+      "attributes": {
+        "05": { "name": "Khối nhớ đã thay thế", "text": "Số khối nhớ hỏng SSD đã loại và thay bằng khối dự phòng. Con số tăng nghĩa là chip nhớ đang xấu đi.", "format": "count", "unit": "khối", "status": "common", "sources": ["wikipedia", "micron-tn-fd-22", "kingston-mkp-306"] },
+        "09": { "name": "Giờ chạy", "term": "power-on-hours", "format": "hours", "status": "common", "sources": ["micron-tn-fd-22"], "note": "Micron ghi rõ: chỉ đếm khi đường SATA đang hoạt động; lúc SSD nằm ở chế độ tiết kiệm điện có thể không được tính, nên số giờ có thể thấp hơn thời gian máy chạy." },
+        "C0": { "name": "Tắt nguồn đột ngột", "term": "power-off-retracts", "text": "Trên SSD: số lần bị tắt nguồn không an toàn (unsafe shutdown), khi máy chưa báo trước.", "format": "count", "unit": "lần", "status": "common", "sources": ["wikipedia", "smartmontools"] },
+        "E7": { "name": "Tuổi thọ còn lại (tuỳ hãng)", "text": "Trên đa số SSD: phần trăm tuổi thọ còn lại (100 là mới, 10 là nên thay). Cách ghi giá trị thô tuỳ hãng.", "format": "score", "status": "common", "sources": ["wikipedia"] },
+        "E9": { "name": "Chỉ số hao mòn (tuỳ hãng)", "text": "Intel và một số hãng: điểm giảm từ 100 xuống 1 theo số lần xoá ghi. Có hãng ghi lượng dữ liệu đã ghi vào chip nhớ.", "format": "vendor", "status": "unverified", "sources": ["wikipedia", "smartmontools"] }
+      }
+    }
+  },
+
+  "families": [
+    {
+      "id": "seagate-barracuda",
+      "name": "Seagate BarraCuda 3,5 inch",
+      "vendor": "Seagate",
+      "covers": "ST…DM… (BarraCuda đời CMR và SMR, ví dụ ST1000DM010, ST2000DM008)",
+      "kinds": ["HardDisk"],
+      "models": ["^ST\\d+DM\\d"],
+      "base": "seagate-hdd",
+      "status": "common",
+      "sources": ["smartmontools"],
+      "attributes": {
+        "C8": { "name": "Giới hạn áp suất (Seagate)", "text": "Tên theo smartmontools (Pressure_Limit). Seagate không công bố ý nghĩa; chỉ xem cột điểm.", "format": "score", "status": "unverified", "sources": ["smartmontools"] }
+      }
+    },
+    {
+      "id": "seagate-mobile",
+      "name": "Seagate laptop 2,5 inch",
+      "vendor": "Seagate",
+      "covers": "ST…LM… (BarraCuda/Mobile 2,5 inch, ví dụ ST1000LM035)",
+      "kinds": ["HardDisk"],
+      "models": ["^ST\\d+LM\\d"],
+      "base": "seagate-hdd",
+      "status": "common",
+      "sources": ["smartmontools"],
+      "note": "Ổ laptop có cảm biến rơi (FE) và bộ đếm rung/sốc (BF)."
+    },
+    {
+      "id": "seagate-nas",
+      "name": "Seagate IronWolf / Exos / SkyHawk",
+      "vendor": "Seagate",
+      "covers": "ST…NM…, NE, NT, VN, VE, VX",
+      "kinds": ["HardDisk"],
+      "models": ["^ST\\d+(NM|NE|NT|VN|VE|VX)\\d"],
+      "base": "seagate-hdd",
+      "status": "common",
+      "sources": ["smartmontools"]
+    },
+    {
+      "id": "seagate-hdd",
+      "name": "Seagate (ổ cứng cơ)",
+      "vendor": "Seagate",
+      "covers": "Mọi ổ cứng cơ có mã bắt đầu bằng ST",
+      "kinds": ["HardDisk"],
+      "models": ["^ST\\d"],
+      "status": "common",
+      "sources": ["smartmontools", "wikipedia"],
+      "note": "Seagate ghi gộp hai số vào giá trị thô của 01, 07 và C3, và để mili giây ở các byte cao của 09 và F0; bảng tách các phần đó ra. Seagate không công bố bảng SMART cho người dùng; nghĩa ở đây theo smartmontools.",
+      "attributes": {
+        "01": { "name": "Tỉ lệ lỗi đọc", "text": "Seagate ghi chung hai số vào giá trị thô: 2 byte cao là số lỗi, 4 byte thấp là số lần đọc. Số lớn là số lần đọc, không phải số lỗi.", "format": "errorsAndOps", "unit": "lần đọc", "status": "common", "sources": ["smartmontools"] },
+        "07": { "name": "Tỉ lệ lỗi tìm vị trí", "text": "Seagate ghi chung hai số vào giá trị thô: 2 byte cao là số lỗi, 4 byte thấp là số lần tìm vị trí.", "format": "errorsAndOps", "unit": "lần tìm vị trí", "status": "common", "sources": ["smartmontools"] },
+        "09": { "name": "Giờ chạy", "term": "power-on-hours", "format": "hours", "status": "common", "sources": ["smartmontools"], "note": "Seagate dùng 2 byte cao làm bộ đếm phụ (mili giây); DonO chỉ lấy 4 byte thấp." },
+        "BC": { "name": "Lệnh quá thời gian", "text": "Seagate ghép ba bộ đếm 2 byte: số lệnh quá thời gian theo từng mức chờ. Thường đi kèm mất điện hoặc cáp kém.", "format": "timeouts", "status": "common", "sources": ["smartmontools"] },
+        "C0": { "name": "Tắt nguồn đột ngột", "term": "power-off-retracts", "text": "Số lần đầu đọc phải thu về khẩn cấp vì mất điện (Seagate gọi là Power-Off Retract Count).", "format": "count", "unit": "lần", "status": "common", "sources": ["smartmontools", "dono-observed"] },
+        "C3": { "name": "Lỗi ECC đã sửa", "text": "Seagate ghi chung hai số như chỉ số 01: 2 byte cao là số lỗi, 4 byte thấp là số lần đọc.", "format": "errorsAndOps", "unit": "lần đọc", "status": "common", "sources": ["smartmontools"] },
+        "F0": { "name": "Giờ đầu đọc làm việc", "text": "Tổng thời gian đầu đọc nằm trên mặt đĩa để đọc hoặc ghi, không tính lúc đầu đọc đỗ ngoài mặt đĩa; thường nhỏ hơn Giờ chạy.", "format": "hours", "status": "common", "sources": ["smartmontools"], "note": "Seagate dùng 2 byte cao làm bộ đếm phụ (mili giây); DonO chỉ lấy 4 byte thấp." }
+      }
+    },
+    {
+      "id": "hgst-ultrastar",
+      "name": "HGST / WD Ultrastar",
+      "vendor": "WD (HGST)",
+      "covers": "HGST HUS7…, HUH7… và WD WUH7…, WUS7… (Ultrastar 7K, He, DC HC3xx–HC5xx)",
+      "kinds": ["HardDisk"],
+      "models": ["^(HGST|Hitachi) +HU[HS]7", "^(WDC +)?WU[HS]7"],
+      "status": "observed",
+      "sources": ["dono-observed", "gist-he8", "smartmontools"],
+      "note": "C0 trùng đúng C1 trên HUS728T8TALE6L4 ×2, WUH721818ALE6L4 ×2 và hai ổ He8 HUH728080ALE600 (gist). Vì vậy dòng ổ này không có chỉ số mất điện đột ngột để DonO theo dõi.",
+      "roles": {
+        "powerLoss": []
+      },
+      "attributes": {
+        "C0": { "name": "Số lần thu đầu đọc (trùng C1)", "text": "Ổ HGST/WD Ultrastar ghi ở C0 đúng con số của C1 (số lần nạp/thu đầu đọc). Đây không phải số lần mất điện, nên DonO không dùng nó để cảnh báo mất điện.", "format": "count", "unit": "lần", "status": "observed", "sources": ["dono-observed", "gist-he8"] },
+        "16": { "name": "Mức khí heli", "text": "Chỉ có ở ổ nạp khí heli. Điểm 100 là còn đủ heli; điểm giảm nghĩa là heli đang thoát ra, ổ sẽ hỏng dần.", "format": "score", "status": "vendor", "sources": ["wd-12163", "wikipedia"] },
+        "BC": { "name": "Lệnh quá thời gian", "text": "Số lệnh bị huỷ vì ổ không trả lời kịp; smartmontools đọc ba bộ đếm 2 byte trên HC530.", "format": "timeouts", "status": "common", "sources": ["smartmontools"] },
+        "47": { "name": "Bộ chấp hành hai tầng (tuỳ hãng)", "text": "Tên theo smartmontools (Milli_Micro_Actuator), có trên Ultrastar HC560 trở lên. WD không công bố ý nghĩa; chỉ xem cột điểm.", "format": "score", "status": "unverified", "sources": ["smartmontools"] },
+        "52": { "name": "Điểm sức khoẻ đầu đọc (tuỳ hãng)", "text": "Tên theo smartmontools (Head_Health_Score), có trên Ultrastar HC560 trở lên. WD không công bố cách tính; chỉ xem cột điểm.", "format": "score", "status": "unverified", "sources": ["smartmontools"] },
+        "5A": { "name": "Bộ nhớ NAND trong ổ (tuỳ hãng)", "text": "Tên theo smartmontools (NAND_Master), có trên Ultrastar HC560 trở lên. WD không công bố ý nghĩa; chỉ xem cột điểm.", "format": "score", "status": "unverified", "sources": ["smartmontools"] }
+      }
+    },
+    {
+      "id": "toshiba-dt01",
+      "name": "Toshiba DT01 (nền Hitachi)",
+      "vendor": "Toshiba",
+      "covers": "TOSHIBA DT01ACA…",
+      "kinds": ["HardDisk"],
+      "models": ["^TOSHIBA +DT01"],
+      "status": "observed",
+      "sources": ["dono-observed", "ccw-dt01"],
+      "note": "Trên TOSHIBA DT01ACA100 đo được C0 = C1 = 15.609 (6.040 lần bật/tắt). Một nguồn cho biết DT01ACA là ổ Hitachi Deskstar đổi nhãn, nên ghi C0 giống ổ HGST; chưa xác minh với Toshiba.",
+      "roles": {
+        "powerLoss": []
+      },
+      "attributes": {
+        "C0": { "name": "Số lần thu đầu đọc (trùng C1)", "text": "Ổ Toshiba DT01 ghi ở C0 đúng con số của C1 (số lần nạp/thu đầu đọc), giống ổ HGST. Đây không phải số lần mất điện, nên DonO không dùng nó để cảnh báo mất điện.", "format": "count", "unit": "lần", "status": "observed", "sources": ["dono-observed", "ccw-dt01"] }
+      }
+    },
+    {
+      "id": "toshiba-mamr",
+      "name": "Toshiba MG09 / MG10 / MG11 / N300",
+      "vendor": "Toshiba",
+      "covers": "TOSHIBA MG09…, MG10…, MG11…, HDWG… (N300)",
+      "kinds": ["HardDisk"],
+      "models": ["^TOSHIBA +(MG09|MG10|MG11|HDWG)"],
+      "status": "common",
+      "sources": ["smartmontools"],
+      "attributes": {
+        "1B": { "name": "Theo dõi đầu ghi MAMR (Toshiba)", "text": "Chỉ số sức khoẻ của đầu ghi có hỗ trợ vi sóng (MAMR); tên theo smartmontools. Toshiba không công bố cách tính; chỉ xem cột điểm.", "format": "score", "status": "unverified", "sources": ["smartmontools"] }
+      }
+    },
+    {
+      "id": "toshiba-mk-minutes",
+      "name": "Toshiba MK laptop đời cũ",
+      "vendor": "Toshiba",
+      "covers": "TOSHIBA MK…51GSY, 56GSY, 61GSY, 76GSX",
+      "kinds": ["HardDisk"],
+      "models": ["^TOSHIBA +MK\\d{2}(51GSY|56GSY|61GSY|76GSX)"],
+      "status": "common",
+      "sources": ["smartmontools"],
+      "attributes": {
+        "09": { "name": "Giờ chạy", "term": "power-on-hours", "text": "Dòng ổ này đếm phút thay vì giờ; DonO đã đổi ra giờ.", "format": "minutes", "status": "common", "sources": ["smartmontools"] }
+      }
+    },
+    {
+      "id": "wd-hdd",
+      "name": "WD (ổ cứng cơ: Blue, Green, Red, Black, Purple)",
+      "vendor": "WD",
+      "covers": "WDC WD…",
+      "kinds": ["HardDisk"],
+      "models": ["^(WDC +)?WD\\d+[A-Z]"],
+      "status": "vendor",
+      "sources": ["wd-12163", "wd-4192"],
+      "note": "WD công bố: trên ổ SATA của WD chỉ 01, 03 và 05 là chỉ số báo trước hỏng (pre-failure); các chỉ số khác chỉ để tham khảo. Sector thay thế (05) đã tăng thì khả năng hỏng cao hơn nhiều.",
+      "attributes": {
+        "01": { "status": "vendor", "sources": ["wd-12163"], "note": "WD: một trong ba chỉ số báo trước hỏng (01, 03, 05)." },
+        "03": { "status": "vendor", "sources": ["wd-12163"], "note": "WD: một trong ba chỉ số báo trước hỏng (01, 03, 05)." },
+        "05": { "status": "vendor", "sources": ["wd-12163", "wd-4192"], "note": "WD: một trong ba chỉ số báo trước hỏng; đã có sector thay thế là ổ dễ hỏng hơn nhiều." }
+      }
+    },
+    {
+      "id": "synology",
+      "name": "Synology HAT / SAT",
+      "vendor": "Synology",
+      "covers": "HAT3300, HAT5300…, SAT5210, SAT5221…",
+      "kinds": ["HardDisk", "Ssd"],
+      "models": ["^(Synology +)?HAT\\d{4}", "^(Synology +)?SAT\\d{4}"],
+      "status": "unverified",
+      "sources": [],
+      "note": "Chưa có dữ liệu chuẩn: Synology không công bố bảng SMART cho ổ HAT/SAT. Có nguồn cho rằng HAT5300 làm từ ổ Toshiba, chưa xác minh. DonO đọc theo nghĩa chung; nên đối chiếu với Synology DSM."
+    },
+    {
+      "id": "hikvision",
+      "name": "Hikvision",
+      "vendor": "Hikvision",
+      "covers": "Ổ mang nhãn HIKVISION, HS-SSD…, HS-HDD…",
+      "kinds": ["HardDisk", "Ssd"],
+      "models": ["^HIKVISION", "^HS-SSD", "^HS-HDD"],
+      "status": "unverified",
+      "sources": [],
+      "note": "Chưa có dữ liệu chuẩn: Hikvision không công bố bảng SMART và không ghi ổ dùng bộ điều khiển nào. DonO đọc theo nghĩa chung; cần đối chiếu với công cụ của hãng."
+    },
+    {
+      "id": "samsung-ssd",
+      "name": "Samsung SSD (SATA)",
+      "vendor": "Samsung",
+      "covers": "Samsung SSD 840–870, SAMSUNG MZ7…",
+      "kinds": ["Ssd"],
+      "models": ["^Samsung +SSD", "^SAMSUNG +MZ7"],
+      "status": "common",
+      "sources": ["smartmontools"],
+      "note": "Samsung có tài liệu SMART (application note, white paper) nhưng DonO chưa đọc được bản đầy đủ; nghĩa dưới đây theo smartmontools.",
+      "roles": {
+        "powerLoss": ["AE", "EB"]
+      },
+      "attributes": {
+        "AE": { "name": "Mất điện đột ngột", "term": "power-off-retracts", "text": "Số lần SSD bị cắt điện khi máy chưa báo trước.", "format": "count", "unit": "lần", "status": "common", "sources": ["smartmontools"] },
+        "B1": { "name": "Số lần xoá ghi trung bình", "text": "Điểm giảm dần từ 100 khi các khối nhớ bị xoá ghi nhiều (điểm là phần tuổi thọ còn lại); giá trị thô là số lần xoá ghi trung bình đã dùng.", "format": "count", "unit": "lần", "status": "common", "sources": ["smartmontools"] },
+        "B3": { "name": "Khối dự phòng đã dùng", "text": "Tổng số khối dự phòng đã dùng để thay khối hỏng.", "format": "count", "unit": "khối", "status": "common", "sources": ["smartmontools"] },
+        "B5": { "name": "Lỗi ghi flash", "text": "Tổng số lần ghi vào chip nhớ thất bại.", "format": "count", "unit": "lỗi", "status": "common", "sources": ["smartmontools"] },
+        "B6": { "name": "Lỗi xoá flash", "text": "Tổng số lần xoá khối nhớ thất bại.", "format": "count", "unit": "lỗi", "status": "common", "sources": ["smartmontools"] },
+        "B7": { "name": "Khối hỏng phát sinh khi chạy", "text": "Số khối nhớ hỏng phát sinh trong lúc dùng.", "format": "count", "unit": "khối", "status": "common", "sources": ["smartmontools"] },
+        "C3": { "name": "Tỉ lệ lỗi ECC", "text": "Tần suất lỗi mã sửa lỗi; chỉ xem cột điểm.", "format": "score", "status": "common", "sources": ["smartmontools"] },
+        "EB": { "name": "Phục hồi sau mất điện đột ngột", "term": "power-off-retracts", "text": "Số lần SSD phải phục hồi vì bị cắt điện đột ngột (POR recovery).", "format": "count", "unit": "lần", "status": "common", "sources": ["smartmontools"] },
+        "F1": { "name": "Tổng dữ liệu đã ghi", "text": "Số khối 512 byte máy đã ghi vào SSD.", "format": "lba", "status": "common", "sources": ["smartmontools"] },
+        "F2": { "name": "Tổng dữ liệu đã đọc", "text": "Số khối 512 byte máy đã đọc từ SSD.", "format": "lba", "status": "common", "sources": ["smartmontools"] },
+        "F9": { "name": "Dữ liệu ghi vào chip nhớ", "text": "Lượng dữ liệu SSD đã ghi vào chip nhớ, tính bằng GiB.", "format": "gib", "status": "common", "sources": ["smartmontools"] }
+      }
+    },
+    {
+      "id": "crucial-micron",
+      "name": "Crucial / Micron (SATA)",
+      "vendor": "Micron (Crucial)",
+      "covers": "Crucial M500, M550, MX100, MX200, MX300, MX500, BX300, BX500; Micron M500, M510, M550, M600, 1100, 1300",
+      "kinds": ["Ssd"],
+      "models": ["^(Crucial_)?CT\\d+(MX[1-5]00|BX[35]00|M5[015]0)", "^Micron[_ ](M5[15]0|M600|1100|1300)"],
+      "status": "vendor",
+      "sources": ["micron-tn-fd-22", "smartmontools"],
+      "note": "Micron công bố bảng SMART (TN-FD-22) cho M500, M510, M550, M600, MX100, MX200, MX300, 1100 và 1300. MX500, BX300, BX500 theo smartmontools, cùng bộ chỉ số.",
+      "roles": {
+        "powerLoss": ["AE"]
+      },
+      "attributes": {
+        "05": { "name": "Khối NAND đã thay thế", "term": "reallocated", "text": "Số khối nhớ đã bị loại và thay bằng khối dự phòng. Micron đặt ngưỡng 10, chỉ để tham khảo.", "format": "count", "unit": "khối", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "09": { "name": "Giờ chạy", "term": "power-on-hours", "format": "hours", "status": "vendor", "sources": ["micron-tn-fd-22"], "note": "Micron: chỉ tăng khi đường SATA đang hoạt động; lúc SSD ở chế độ tiết kiệm điện (Partial, Slumber, DevSleep) có thể không được tính." },
+        "AB": { "name": "Lỗi ghi flash", "text": "Số lần ghi vào chip nhớ thất bại.", "format": "count", "unit": "lỗi", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "AC": { "name": "Lỗi xoá flash", "text": "Số lần xoá khối nhớ thất bại.", "format": "count", "unit": "lỗi", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "AD": { "name": "Số lần xoá trung bình mỗi khối", "text": "Số lần xoá trung bình của các khối nhớ; so với tuổi thọ thiết kế ra phần trăm hao mòn (chỉ số CA).", "format": "count", "unit": "lần", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "AE": { "name": "Mất điện đột ngột", "term": "power-off-retracts", "text": "Số lần SSD bị cắt điện khi máy chưa gửi lệnh STANDBY IMMEDIATE.", "format": "count", "unit": "lần", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "B4": { "name": "Khối dự phòng chưa dùng", "text": "Số khối nhớ dự phòng còn lại để thay khối hỏng.", "format": "count", "unit": "khối", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "B7": { "name": "Hạ tốc độ SATA", "text": "Số lần đường truyền SATA phải hạ tốc độ.", "format": "count", "unit": "lần", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "B8": { "name": "Lỗi kiểm tra dữ liệu nội bộ", "text": "Dữ liệu bị sai khi đi qua bộ nhớ đệm bên trong SSD (end-to-end error).", "format": "count", "unit": "lỗi", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "BB": { "name": "Lỗi đọc không sửa được", "term": "reported-uncorrectable", "format": "count", "unit": "lỗi", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "C2": { "name": "Nhiệt độ", "term": "temperature", "text": "Điểm hiện tại = 100 − nhiệt độ. Giá trị thô: 2 byte thấp là nhiệt độ lúc đọc, 2 byte giữa là thấp nhất, 2 byte cao là cao nhất.", "format": "temperature", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "C4": { "name": "Số lần thay khối", "text": "Số lần SSD chuyển dữ liệu sang khối dự phòng.", "format": "count", "unit": "lần", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "C5": { "name": "Lỗi ECC đang chờ xử lý", "term": "pending", "text": "Micron: số lần gặp lỗi ECC chưa xử lý xong (đếm số lần, không đếm sector).", "format": "count", "unit": "lần", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "C6": { "name": "Lỗi không sửa được ở lần quét gần nhất", "term": "offline-uncorrectable", "text": "Micron: số lỗi không sửa được tìm thấy ở lần tự quét gần nhất; về 0 mỗi lần quét.", "format": "count", "unit": "lỗi", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "C7": { "name": "Lỗi truyền dữ liệu (CRC)", "term": "crc-errors", "format": "count", "unit": "lỗi", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "CA": { "name": "Tuổi thọ còn lại", "text": "Micron: điểm hiện tại là phần trăm tuổi thọ còn lại; giá trị thô là phần trăm đã dùng (số lần xoá trung bình so với tuổi thọ thiết kế). Ngưỡng 1, chỉ để tham khảo.", "format": "percentUsed", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "CE": { "name": "Tỉ lệ lỗi ghi", "text": "Tần suất lỗi khi ghi; chỉ xem cột điểm.", "format": "score", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "D2": { "name": "Phục hồi dữ liệu bằng RAIN", "text": "Số lần SSD tự dựng lại dữ liệu nhờ phần chẵn lẻ RAIN (giống RAID bên trong SSD).", "format": "count", "unit": "lần", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "F6": { "name": "Tổng dữ liệu máy đã ghi", "text": "Số khối 512 byte máy đã ghi vào SSD.", "format": "lba", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "F7": { "name": "Số trang nhớ máy ghi", "text": "Số trang NAND do lệnh ghi của máy tạo ra.", "format": "count", "unit": "trang", "status": "vendor", "sources": ["micron-tn-fd-22"] },
+        "F8": { "name": "Số trang nhớ SSD tự ghi", "text": "Số trang NAND SSD tự ghi khi dọn dẹp và cân bằng hao mòn. Hệ số ghi khuếch đại = (F7 + F8) / F7.", "format": "count", "unit": "trang", "status": "vendor", "sources": ["micron-tn-fd-22"] }
+      }
+    },
+    {
+      "id": "phison",
+      "name": "Phison (Kingston A400)",
+      "vendor": "Kingston",
+      "covers": "KINGSTON SA400…",
+      "kinds": ["Ssd"],
+      "models": ["^KINGSTON +SA400"],
+      "status": "common",
+      "sources": ["smartmontools"],
+      "roles": {
+        "powerLoss": ["C0"],
+        "crcErrors": ["C7", "DA"]
+      },
+      "attributes": {
+        "05": { "name": "Khối nhớ đã loại bỏ", "term": "reallocated", "text": "Số khối nhớ hỏng đã bị loại.", "format": "count", "unit": "khối", "status": "common", "sources": ["smartmontools"] },
+        "A8": { "name": "Lỗi đường truyền SATA", "text": "Số lỗi trên đường truyền SATA ở tầng vật lý.", "format": "count", "unit": "lỗi", "status": "common", "sources": ["smartmontools"] },
+        "A9": { "name": "Tỉ lệ khối hỏng", "text": "Tỉ lệ khối nhớ hỏng; chỉ xem cột điểm.", "format": "score", "status": "common", "sources": ["smartmontools"] },
+        "AA": { "name": "Khối hỏng (sớm / phát sinh)", "text": "Số khối hỏng từ khi xuất xưởng và số khối hỏng phát sinh khi dùng, ghép chung trong giá trị thô.", "format": "vendor", "status": "common", "sources": ["smartmontools"] },
+        "AD": { "name": "Số lần xoá (nhiều nhất / trung bình)", "text": "2 byte thấp là số lần xoá của khối mòn nhất, 2 byte kế tiếp là số lần xoá trung bình (theo smartmontools: MaxAvgErase_Ct).", "format": "maxAvg", "status": "unverified", "sources": ["smartmontools"] },
+        "C0": { "name": "Tắt nguồn đột ngột", "term": "power-off-retracts", "text": "Phison đặt ở ID này số lần SSD bị tắt nguồn không an toàn (unsafe shutdown).", "format": "count", "unit": "lần", "status": "common", "sources": ["smartmontools"] },
+        "C1": { "name": "Mất điện khi chưa ghi xong", "text": "Số lần mất điện trong lúc SSD còn việc chưa hoàn tất (Power_Fail_Uncompl_Cnt theo smartmontools). Không phải số lần nạp/thu đầu đọc như ở ổ cứng cơ.", "format": "count", "unit": "lần", "status": "common", "sources": ["smartmontools"] },
+        "DA": { "name": "Lỗi truyền dữ liệu (CRC)", "term": "crc-errors", "text": "Phison đếm lỗi truyền dữ liệu (CRC) ở ID này.", "format": "count", "unit": "lỗi", "status": "common", "sources": ["smartmontools"] },
+        "E7": { "name": "Tuổi thọ còn lại", "text": "Phần trăm tuổi thọ còn lại (100 là mới).", "format": "percentRemaining", "status": "common", "sources": ["smartmontools"] },
+        "E9": { "name": "Dữ liệu ghi vào chip nhớ", "text": "Lượng dữ liệu SSD đã ghi vào chip nhớ, tính bằng GiB.", "format": "gib", "status": "common", "sources": ["smartmontools"] },
+        "F1": { "name": "Tổng dữ liệu đã ghi", "text": "Lượng dữ liệu máy đã ghi, tính bằng GiB.", "format": "gib", "status": "common", "sources": ["smartmontools"] },
+        "F2": { "name": "Tổng dữ liệu đã đọc", "text": "Lượng dữ liệu máy đã đọc, tính bằng GiB.", "format": "gib", "status": "common", "sources": ["smartmontools"] }
+      }
+    },
+    {
+      "id": "team-t253le",
+      "name": "TEAM T253LE (đọc như Phison)",
+      "vendor": "TEAM",
+      "covers": "TEAM T253LE…",
+      "kinds": ["Ssd"],
+      "models": ["^TEAM +T253LE"],
+      "base": "phison",
+      "status": "unverified",
+      "sources": ["dono-observed", "smartmontools"],
+      "note": "smartmontools chưa có dòng TEAM T253LE và TEAM không công bố bảng SMART. Bộ chỉ số của ổ (A8, AA, AD, C0, DA, E7, F1) trùng với nhóm Phison nên DonO đọc theo nhóm đó. Số đo khớp với cách đọc này: F1 = 595 GiB đã ghi sau 41.248 giờ, tuổi thọ còn 99 %, số lần xoá trung bình 10.",
+      "attributes": {
+        "F1": { "name": "Tổng dữ liệu đã ghi", "text": "Lượng dữ liệu máy đã ghi, tính bằng GiB (suy từ nhóm Phison).", "format": "gib", "status": "unverified", "sources": ["dono-observed"] }
+      }
+    },
+    {
+      "id": "kioxia-exceria",
+      "name": "KIOXIA EXCERIA SATA (đọc như Phison)",
+      "vendor": "KIOXIA",
+      "covers": "KIOXIA EXCERIA SATA SSD",
+      "kinds": ["Ssd"],
+      "models": ["^KIOXIA[- ]?EXCERIA +SATA"],
+      "base": "phison",
+      "status": "unverified",
+      "sources": ["techpowerup-exceria"],
+      "note": "KIOXIA không công bố bảng SMART. Theo TechPowerUp ổ dùng bộ điều khiển Phison S11 như Kingston A400, nên DonO đọc theo nhóm Phison; chưa xác minh."
+    },
+    {
+      "id": "kingston-sandforce",
+      "name": "Kingston SandForce",
+      "vendor": "Kingston",
+      "covers": "KINGSTON SV300, SKC300, SKC380, SH103, SHFS37 (HyperX Fury), SMS200",
+      "kinds": ["Ssd"],
+      "models": ["^KINGSTON +(SV300|SKC300|SKC380|SH103|SHFS37|SMS200)"],
+      "status": "vendor",
+      "sources": ["kingston-mkp-306", "smartmontools"],
+      "roles": {
+        "powerLoss": ["AE"]
+      },
+      "attributes": {
+        "01": { "name": "Tỉ lệ lỗi đọc", "text": "Kingston: 4 byte thấp là số sector đã đọc, các byte cao là số lỗi.", "format": "errorsAndOps", "unit": "sector đọc", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "05": { "name": "Khối nhớ đã loại bỏ", "term": "reallocated", "text": "Số khối nhớ hỏng đã bị loại.", "format": "count", "unit": "khối", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "09": { "name": "Giờ chạy", "term": "power-on-hours", "text": "4 byte thấp là số giờ, các byte cao là mili giây.", "format": "hours", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "AB": { "name": "Lỗi ghi flash", "text": "Số lần ghi vào chip nhớ thất bại (bằng chỉ số B5).", "format": "count", "unit": "lỗi", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "AC": { "name": "Lỗi xoá flash", "text": "Số lần xoá khối nhớ thất bại (bằng chỉ số B6).", "format": "count", "unit": "lỗi", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "AE": { "name": "Mất điện đột ngột", "term": "power-off-retracts", "text": "Số lần mất điện khi máy chưa gửi lệnh Sleep, Standby Immediate hoặc Idle Immediate.", "format": "count", "unit": "lần", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "B1": { "name": "Chênh lệch hao mòn", "text": "Độ chênh số lần xoá giữa khối mòn nhất và khối ít mòn nhất, tính bằng %.", "format": "count", "unit": "%", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "B5": { "name": "Lỗi ghi flash", "text": "Số lần ghi vào chip nhớ thất bại.", "format": "count", "unit": "lỗi", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "B6": { "name": "Lỗi xoá flash", "text": "Số lần xoá khối nhớ thất bại.", "format": "count", "unit": "lỗi", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "B8": { "name": "Lỗi kiểm tra dữ liệu nội bộ (IOEDC)", "text": "Dữ liệu bị sai khi đi qua bên trong SSD.", "format": "count", "unit": "lỗi", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "BB": { "name": "Lỗi không sửa được (RAISE)", "term": "reported-uncorrectable", "text": "Số lỗi mà cả cơ chế RAISE cũng không sửa được.", "format": "count", "unit": "lỗi", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "C2": { "name": "Nhiệt độ", "term": "temperature", "text": "Giá trị thô: 2 byte thấp là nhiệt độ lúc đọc, 2 byte giữa là cao nhất, 2 byte cao là thấp nhất (thứ tự ngược với Micron).", "format": "temperatureMaxMin", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "C3": { "name": "Lỗi ECC sửa ngay", "text": "Số lỗi được mã sửa lỗi sửa ngay khi đọc; giá trị thô ghép nhiều số.", "format": "vendor", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "C4": { "name": "Số lần loại bỏ khối", "text": "Số lần SSD loại một khối nhớ hỏng.", "format": "count", "unit": "lần", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "C6": { "name": "Sector hỏng không sửa được", "term": "offline-uncorrectable", "format": "count", "unit": "sector", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "C7": { "name": "Lỗi đường truyền SATA", "term": "crc-errors", "text": "SandForce: số lỗi R-error trên đường SATA.", "format": "count", "unit": "lỗi", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "C9": { "name": "Lỗi đọc không sửa được (tỉ lệ)", "text": "Tỉ lệ lỗi đọc không sửa được; giá trị thô ghép nhiều số.", "format": "vendor", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "CC": { "name": "Lỗi ECC sửa mềm", "text": "Số lỗi được sửa bằng cách đọc lại; giá trị thô ghép nhiều số.", "format": "vendor", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "E6": { "name": "Trạng thái bảo vệ tuổi thọ", "text": "SSD tự giảm tốc độ ghi để giữ tuổi thọ; chỉ xem cột điểm.", "format": "score", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "E7": { "name": "Tuổi thọ còn lại", "text": "Điểm 100 là tốt nhất, giảm dần theo số lần xoá ghi hoặc số khối dự phòng còn lại.", "format": "score", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "EB": { "name": "Sức khoẻ tụ dự phòng (SuperCap)", "text": "Tình trạng tụ điện giữ dữ liệu khi mất điện; chỉ xem cột điểm.", "format": "score", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "F1": { "name": "Tổng dữ liệu đã ghi", "text": "Kingston ghi đơn vị GB, độ chia 1 GB.", "format": "gib", "status": "vendor", "sources": ["kingston-mkp-306"] },
+        "F2": { "name": "Tổng dữ liệu đã đọc", "text": "Kingston ghi đơn vị GB, độ chia 64 GB.", "format": "gib", "status": "vendor", "sources": ["kingston-mkp-306"] }
+      }
+    },
+    {
+      "id": "kingston-uv",
+      "name": "Kingston UV400 / UV500",
+      "vendor": "Kingston",
+      "covers": "KINGSTON SUV400…, SUV500…",
+      "kinds": ["Ssd"],
+      "models": ["^KINGSTON +SUV[45]00"],
+      "status": "common",
+      "sources": ["smartmontools"],
+      "roles": {
+        "powerLoss": ["AE"]
+      },
+      "attributes": {
+        "AE": { "name": "Mất điện đột ngột", "term": "power-off-retracts", "text": "Số lần SSD bị tắt nguồn không an toàn.", "format": "count", "unit": "lần", "status": "common", "sources": ["smartmontools"] },
+        "E7": { "name": "Tuổi thọ còn lại", "text": "Phần trăm tuổi thọ còn lại; chỉ xem cột điểm.", "format": "score", "status": "common", "sources": ["smartmontools"] },
+        "F1": { "name": "Tổng dữ liệu đã ghi", "text": "Lượng dữ liệu máy đã ghi, tính bằng GiB.", "format": "gib", "status": "common", "sources": ["smartmontools"] },
+        "F2": { "name": "Tổng dữ liệu đã đọc", "text": "Lượng dữ liệu máy đã đọc, tính bằng GiB.", "format": "gib", "status": "common", "sources": ["smartmontools"] }
+      }
+    },
+    {
+      "id": "silicon-motion",
+      "name": "Silicon Motion (Kingston KC600, Transcend, ADATA, TEAM T253TD/X6…)",
+      "vendor": "Silicon Motion",
+      "covers": "KINGSTON SKC600…, Transcend SSD220S/230S/370S, ADATA SU630/650/800, TEAM T253TD/T253X6/L5 LITE 3D, Crucial BX100/BX200",
+      "kinds": ["Ssd"],
+      "models": ["^KINGSTON +SKC600", "^TS\\d+GSSD(220|230|370)", "^ADATA +SU(630|650|800)", "^TEAM +(T253(TD|X6)|L5 ?LITE ?3D)", "^(Crucial_)?CT\\d+BX[12]00"],
+      "status": "common",
+      "sources": ["smartmontools"],
+      "note": "Theo nhóm “Silicon Motion based SSDs” của smartmontools; mỗi hãng dùng bộ điều khiển này có thể đặt lại vài chỉ số. Nhóm này không có chỉ số mất điện được xác nhận.",
+      "attributes": {
+        "A0": { "name": "Lỗi không sửa được", "text": "Số lỗi đọc mà SSD không sửa được.", "format": "count", "unit": "lỗi", "status": "common", "sources": ["smartmontools"] },
+        "A1": { "name": "Khối dự phòng còn dùng được", "text": "Số khối dự phòng còn tốt.", "format": "count", "unit": "khối", "status": "common", "sources": ["smartmontools"] },
+        "A3": { "name": "Khối hỏng từ khi xuất xưởng", "text": "Số khối nhớ đã hỏng ngay từ khi xuất xưởng.", "format": "count", "unit": "khối", "status": "common", "sources": ["smartmontools"] },
+        "A4": { "name": "Tổng số lần xoá", "text": "Tổng số lần xoá của mọi khối nhớ.", "format": "count", "unit": "lần", "status": "common", "sources": ["smartmontools"] },
+        "A5": { "name": "Số lần xoá nhiều nhất", "text": "Số lần xoá của khối mòn nhất.", "format": "count", "unit": "lần", "status": "common", "sources": ["smartmontools"] },
+        "A6": { "name": "Số lần xoá ít nhất", "text": "Số lần xoá của khối ít mòn nhất.", "format": "count", "unit": "lần", "status": "common", "sources": ["smartmontools"] },
+        "A7": { "name": "Số lần xoá trung bình", "text": "Số lần xoá trung bình của các khối nhớ.", "format": "count", "unit": "lần", "status": "common", "sources": ["smartmontools"] },
+        "A8": { "name": "Số lần xoá tối đa theo thiết kế", "text": "Số lần xoá mỗi khối mà hãng thiết kế chịu được; so với số lần xoá trung bình ra mức hao mòn.", "format": "count", "unit": "lần", "status": "common", "sources": ["smartmontools"] },
+        "A9": { "name": "Tuổi thọ còn lại", "text": "Phần trăm tuổi thọ còn lại.", "format": "percentRemaining", "status": "common", "sources": ["smartmontools"] },
+        "C0": { "name": "Tắt nguồn đột ngột (chưa xác minh)", "term": "power-off-retracts", "text": "smartmontools chưa xác nhận nghĩa của ID này trên bộ điều khiển Silicon Motion; DonO tạm hiểu là số lần tắt nguồn không an toàn.", "format": "count", "unit": "lần", "status": "unverified", "sources": ["smartmontools"] },
+        "F1": { "name": "Tổng dữ liệu đã ghi", "text": "Đơn vị chưa chắc chắn: smartmontools ghi 32 MiB cho một số đời, có đời ghi GiB. DonO hiện số theo 32 MiB; cần đối chiếu với công cụ của hãng.", "format": "mib32", "status": "unverified", "sources": ["smartmontools"] },
+        "F2": { "name": "Tổng dữ liệu đã đọc", "text": "Đơn vị chưa chắc chắn: smartmontools ghi 32 MiB cho một số đời, có đời ghi GiB. DonO hiện số theo 32 MiB; cần đối chiếu với công cụ của hãng.", "format": "mib32", "status": "unverified", "sources": ["smartmontools"] }
+      }
+    },
+    {
+      "id": "toshiba-ocz-ssd",
+      "name": "Toshiba / OCZ SSD (TR150, Q300)",
+      "vendor": "Toshiba (KIOXIA)",
+      "covers": "TOSHIBA-TR150, TOSHIBA Q300, OCZ-TRION…",
+      "kinds": ["Ssd"],
+      "models": ["^TOSHIBA[- ]?(TR150|Q300)", "^OCZ-TRION"],
+      "status": "common",
+      "sources": ["smartmontools"],
+      "roles": {
+        "powerLoss": ["C0"]
+      },
+      "attributes": {
+        "A8": { "name": "Lỗi đường truyền SATA", "text": "Số lỗi trên đường truyền SATA ở tầng vật lý.", "format": "count", "unit": "lỗi", "status": "common", "sources": ["smartmontools"] },
+        "A9": { "name": "Số khối hỏng", "text": "Số khối nhớ hỏng. Khác nhóm Silicon Motion, nơi ID này là tuổi thọ còn lại.", "format": "count", "unit": "khối", "status": "common", "sources": ["smartmontools"] },
+        "AD": { "name": "Số lần xoá", "text": "Số lần xoá khối nhớ.", "format": "count", "unit": "lần", "status": "common", "sources": ["smartmontools"] },
+        "C0": { "name": "Mất điện đột ngột", "term": "power-off-retracts", "text": "Số lần SSD bị cắt điện khi máy chưa báo trước.", "format": "count", "unit": "lần", "status": "common", "sources": ["smartmontools"] },
+        "F1": { "name": "Tổng dữ liệu đã ghi", "text": "Lượng dữ liệu máy đã ghi; smartmontools không ghi đơn vị.", "format": "vendor", "status": "unverified", "sources": ["smartmontools"] }
+      }
+    },
+    {
+      "id": "wd-sandisk-ssd",
+      "name": "WD / SanDisk SSD (SATA)",
+      "vendor": "WD (SanDisk)",
+      "covers": "WDC WDS… (WD Blue/Green SATA), SanDisk SD…",
+      "kinds": ["Ssd"],
+      "models": ["^(WDC +)?WDS\\d", "^SanDisk +SD"],
+      "status": "common",
+      "sources": ["smartmontools"],
+      "roles": {
+        "powerLoss": ["AE"]
+      },
+      "attributes": {
+        "AE": { "name": "Mất điện đột ngột", "term": "power-off-retracts", "text": "Số lần SSD bị cắt điện khi máy chưa báo trước.", "format": "count", "unit": "lần", "status": "common", "sources": ["smartmontools"] },
+        "E9": { "name": "Dữ liệu ghi vào chip nhớ", "text": "Lượng dữ liệu SSD đã ghi vào chip nhớ, tính bằng GiB.", "format": "gib", "status": "common", "sources": ["smartmontools"] },
+        "F1": { "name": "Tổng dữ liệu đã ghi", "text": "Lượng dữ liệu máy đã ghi, tính bằng GiB.", "format": "gib", "status": "common", "sources": ["smartmontools"] },
+        "F2": { "name": "Tổng dữ liệu đã đọc", "text": "Lượng dữ liệu máy đã đọc, tính bằng GiB.", "format": "gib", "status": "common", "sources": ["smartmontools"] }
+      }
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Rule linter run by CI on every PR that touches rules/ (RULES §13). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>dono-rulelint</AssemblyName>
+    <RootNamespace>DonO.RuleLint</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DonO.Core\DonO.Core.csproj" />
+  </ItemGroup>
+</Project>

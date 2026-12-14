@@ -1,0 +1,18 @@
+<Project>
+  <!-- Shared settings for every project in the repo. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <SatelliteResourceLanguages>vi;en</SatelliteResourceLanguages>
+
+    <Product>Dọn Ổ</Product>
+    <Company>Dọn Ổ contributors</Company>
+    <Authors>Dọn Ổ contributors</Authors>
+    <Copyright>© 2026 Dọn Ổ contributors</Copyright>
+    <Version>0.0.1</Version>
+  </PropertyGroup>
+</Project>

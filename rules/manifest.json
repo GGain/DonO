@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 2,
+  "rulesetVersion": 0,
+  "channel": "stable",
+  "minEngineVersion": "0.0.1",
+  "publishedAt": null,
+  "templates": [],
+  "packs": [],
+  "revokedItems": []
+}

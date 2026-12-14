@@ -1,0 +1,34 @@
+name: Báo cáo thư mục chiếm dung lượng
+description: Thư mục lớn mà Dọn Ổ chưa nhận diện (thường được app điền sẵn từ màn hình Khám phá)
+labels: ["unknown-folder"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Nội dung bên dưới có thể đã được Dọn Ổ điền sẵn: tên người dùng đã được thay bằng `%USERPROFILE%`, chỉ giữ tối đa 3 cấp thư mục, và không có tên file.
+        **Hãy đọc lại trước khi gửi**, và xóa bất cứ thông tin nào bạn không muốn công khai.
+        Thông tin này có thể được dùng để viết rule. Rule của Dọn Ổ được phát hành theo CC0 1.0, tức là ai cũng được dùng lại.
+  - type: input
+    id: path
+    attributes:
+      label: Đường dẫn (đã ẩn danh)
+      placeholder: "%LOCALAPPDATA%\\Ten App\\Cache"
+    validations:
+      required: true
+  - type: input
+    id: size
+    attributes:
+      label: Dung lượng
+      placeholder: "Ví dụ: 8.4 GB"
+  - type: input
+    id: file-count
+    attributes:
+      label: Số file
+  - type: input
+    id: app-guess
+    attributes:
+      label: Ứng dụng nào tạo ra thư mục này? (nếu biết)
+  - type: textarea
+    id: notes
+    attributes:
+      label: Ghi chú thêm

@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Dữ liệu trùng lặp</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --line: #e7e7e7;
+  --accent: #257de0; --accent-ink: #1757ac; --track: #cce3fd; --heat: 37, 125, 224;
+  --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d; --hover: #f2f6fb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --line: #303030;
+    --accent: #338ced; --accent-ink: #84b9f3; --track: #0e3d7e; --heat: 51, 140, 237; --hover: #212830;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+main, header { max-width: 1320px; margin: 0 auto; padding: 0 24px; }
+header { padding-top: 28px; }
+h1 { font-size: 24px; line-height: 1.25; margin: 0 0 4px; font-weight: 600; }
+h2 { font-size: 17px; margin: 32px 0 4px; font-weight: 600; }
+p { margin: 0 0 12px; max-width: 82ch; }
+.muted { color: var(--ink-2); }
+nav { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 20px; border-bottom: 1px solid var(--line); }
+nav button { border: 0; background: none; color: var(--ink-2); font: inherit; padding: 10px 14px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+nav button[aria-selected=true] { color: var(--ink); border-color: var(--accent); font-weight: 600; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+section { padding: 20px 0 60px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 4px 0 8px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.tile b { display: block; font-size: 26px; font-weight: 600; line-height: 1.25; }
+.tile span { color: var(--ink-2); font-size: 13px; }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-top: 10px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child > td { border-bottom: 0; }
+th { font-weight: 600; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meter { height: 8px; border-radius: 4px; background: var(--track); min-width: 140px; overflow: hidden; margin-top: 7px; }
+.meter i { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 12px 0; }
+input[type=search], select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; }
+input[type=search] { width: min(360px, 100%); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-top: 10px; padding: 14px 16px; }
+.card-head { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin-bottom: 8px; }
+.card-head b { font-size: 17px; font-weight: 600; }
+.row { display: grid; grid-template-columns: 116px minmax(0, 1fr) auto; gap: 2px 12px; padding: 7px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.path { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; }
+.facts { grid-column: 2 / -1; color: var(--ink-2); font-size: 13px; }
+.badge { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; white-space: nowrap; }
+.badge::before { content: attr(data-icon); display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; font-size: 11px; font-weight: 700; color: #fff; background: var(--ink-2); flex: none; }
+.badge.good::before { background: var(--good); }
+.badge.warn::before { background: var(--warning); color: #0b0b0b; }
+.badge.bad::before { background: var(--critical); }
+.tag { font-size: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; color: var(--ink-2); white-space: nowrap; }
+.link { border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 13px; cursor: pointer; padding: 0; white-space: nowrap; }
+.link:hover { text-decoration: underline; }
+.more { display: block; margin: 16px auto; padding: 9px 18px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: inherit; font: inherit; cursor: pointer; }
+.heat td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+.note p:last-child { margin: 0; }
+code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; overflow-wrap: anywhere; }
+details summary { cursor: pointer; color: var(--accent-ink); font-size: 13px; }
+@media (max-width: 640px) { main, header { padding-left: 14px; padding-right: 14px; } .row { grid-template-columns: minmax(0, 1fr) auto; } .row > :first-child { grid-column: 1 / -1; } .facts { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dữ liệu trùng lặp</h1>
+  <div class="muted" id="subtitle"></div>
+  <nav role="tablist" id="tabs"></nav>
+</header>
+<main id="main"></main>
+<script type="application/json" id="data">/*REPORT-DATA*/</script>
+<script>
+'use strict';
+const data = JSON.parse(document.getElementById('data').textContent);
+const PAGE = 60;
+
+// Paths come from the disk: they only ever reach the page as text nodes, never as markup.
+function el(tag, props, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else if (key in node && key !== 'list') node[key] = value;
+    else node.setAttribute(key, value);
+  }
+  node.append(...children.flat().filter(c => c !== null && c !== undefined && c !== false));
+  return node;
+}
+const nf = new Intl.NumberFormat('vi-VN');
+const count = n => nf.format(n);
+function bytes(n) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let u = 0;
+  while (n >= 1024 && u < 4) { n /= 1024; u++; }
+  return n.toLocaleString('vi-VN', { maximumFractionDigits: n < 10 && u > 1 ? 2 : n < 100 && u > 1 ? 1 : 0 }) + ' ' + units[u];
+}
+const day = d => d ? new Date(d).toLocaleDateString('vi-VN') : 'không rõ';
+const drive = p => p.slice(0, 2).toUpperCase();
+const badge = (kind, icon, text) => el('span', { className: 'badge ' + kind, 'data-icon': icon }, text);
+
+/* Disk health comes from dono-cli disks, run just before the scan. Colour always goes with an icon and a word. */
+const HEALTH = {
+  good: ['good', '✓', 'Tốt'],
+  warning: ['warn', '!', 'Nên xem lại'],
+  critical: ['bad', '✖', 'Nguy hiểm'],
+  unknown: ['', '?', 'Chưa rõ'],
+};
+const healthBadge = h => badge(...HEALTH[h.condition] || HEALTH.unknown);
+const volumeOf = path => data.volumes.find(v => drive(v.root) === drive(path));
+const troubled = () => data.volumes.filter(v => v.health && (v.health.condition === 'critical' || v.health.condition === 'warning'));
+const diskLink = text => data.diskReport ? el('a', { href: data.diskReport }, text) : null;
+const caution = text => text && el('div', { className: 'facts' }, badge('bad', '!', 'Chú ý'), ' ', text);
+
+function copyButton(text, label) {
+  return el('button', { className: 'link', type: 'button', onclick: async e => {
+    const button = e.currentTarget;
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      const area = el('textarea', { value: text });
+      document.body.append(area); area.select(); document.execCommand('copy'); area.remove();
+    }
+    button.textContent = 'Đã chép';
+    setTimeout(() => { button.textContent = label; }, 1200);
+  } }, label);
+}
+
+/* A filtered, paged list. */
+function listView({ items, text, render, drives, extraFilters = [], empty }) {
+  const box = el('div');
+  const status = el('span', { className: 'muted' });
+  const more = el('button', { className: 'more', type: 'button', onclick: () => show() }, 'Xem thêm');
+  const search = el('input', { type: 'search', placeholder: 'Lọc theo đường dẫn hoặc tên', 'aria-label': 'Lọc', oninput: () => reset() });
+  const select = el('select', { 'aria-label': 'Ổ', onchange: () => reset() },
+    el('option', { value: '' }, 'Mọi ổ'), data.volumes.map(v => el('option', { value: drive(v.root) }, 'Ổ ' + drive(v.root))));
+  const checks = extraFilters.map(f => ({ ...f, input: el('input', { type: 'checkbox', checked: !!f.on, onchange: () => reset() }) }));
+  let matches = [], shown = 0;
+  function reset() {
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    matches = items.filter(i =>
+      (!select.value || drives(i).includes(select.value))
+      && checks.every(c => !c.input.checked || c.test(i))
+      && words.every(w => text(i).toLowerCase().includes(w)));
+    shown = 0;
+    box.replaceChildren();
+    show();
+  }
+  function show() {
+    box.append(...matches.slice(shown, shown + PAGE).map(render));
+    shown = Math.min(shown + PAGE, matches.length);
+    more.hidden = shown >= matches.length;
+    status.textContent = matches.length ? `${count(matches.length)} mục` : empty;
+  }
+  reset();
+  return el('div', {},
+    el('div', { className: 'filters' }, search, select, checks.map(c => el('label', {}, c.input, ' ' + c.label)), status), box, more);
+}
+
+function folderRow(f, role) {
+  return el('div', { className: 'row' },
+    role, el('span', { className: 'path' }, f.path), copyButton(f.path, 'Chép đường dẫn'),
+    el('div', { className: 'facts' },
+      `${bytes(f.bytes)}, ${count(f.files)} file, sửa gần nhất ${day(f.newest)}`,
+      f.filesOnlyHere > 0 ? `. ${floorPercent(covered(f))} đã có ở bên kia; chỉ có ở đây: ${count(f.filesOnlyHere)} file (${bytes(f.bytesOnlyHere)})` : '',
+      f.generatedBytes > 0 ? `. Không so ${bytes(f.generatedBytes)} do build tạo ra` : '',
+      ' ', f.zone && el('span', { className: 'tag' }, f.zone), ' ', driveTag(f.path)));
+}
+/* Only a disk with a problem gets a tag: the rows stay quiet when every disk is fine. */
+function driveTag(path) {
+  const health = volumeOf(path)?.health;
+  if (!health || (health.condition !== 'critical' && health.condition !== 'warning')) return null;
+  return el('span', { className: 'tag', title: [health.disk, health.summary].filter(Boolean).join(': ') }, `Ổ ${drive(path)} ${HEALTH[health.condition][2].toLowerCase()}`);
+}
+function certainty(x) {
+  if (!x.namedFiles && !x.sampledFiles) return badge('good', '✓', 'Đã so toàn bộ nội dung');
+  const parts = [];
+  if (x.sampledFiles) parts.push(`${count(x.sampledFiles)} file mới so mẫu nội dung`);
+  if (x.namedFiles) parts.push(`${count(x.namedFiles)} file mới so tên và kích thước`);
+  return el('span', { className: 'muted' }, parts.join(', '));
+}
+const covered = f => f.bytes > f.generatedBytes ? 1 - f.bytesOnlyHere / (f.bytes - f.generatedBytes) : 0;
+const originNames = { cache: 'Cache của công cụ', product: 'Sản phẩm build', copy: 'Bản chép khi build' };
+const conflictFiles = list => list.reduce((s, g) => s + g.filesTotal, 0);
+const independent = g => g.clones.filter(c => c.kind !== 'linked').length;
+
+function renderOverview() {
+  const t = data.totals;
+  const multi = data.gitGroups.filter(g => independent(g) > 1);
+  const root = el('section', {},
+    el('div', { className: 'tiles' },
+      tile(bytes(t.wastedBytes), 'bản sao thừa, nếu mỗi file chỉ giữ một bản'),
+      tile(bytes(t.bytes), `đã quét, ${count(t.files)} file`),
+      tile(count(data.folderGroups.length), 'nhóm thư mục giống hệt nhau'),
+      tile(count(multi.length), 'dự án git có nhiều bản trên máy'),
+      tile(bytes(t.regenerableBytes), 'trong thư mục build và cache, build lại là có')),
+    data.suggestions.length > 0 && el('div', { className: 'note' },
+      el('p', {}, el('b', {}, `${count(data.suggestions.length)} gợi ý giữ/bỏ:`), ' thư mục nào nên giữ, bản nào có thể xoá vì đã có đủ ở thư mục giữ lại. ',
+        el('a', { href: '#goi-y' }, 'Xem từng gợi ý'))),
+    data.conflicts.length > 0 && el('div', { className: 'note' },
+      el('p', {}, badge('bad', '!', 'Xem trước khi dọn'), ` Có ${count(conflictFiles(data.conflicts))} file trùng tên, kích thước và giờ sửa nhưng nội dung lại khác nhau, nên có thể một bản đã hỏng. `,
+        el('a', { href: '#nghi-hong' }, 'Xem danh sách'))),
+    troubled().length > 0 && el('div', { className: 'note' },
+      el('p', {}, badge('bad', '!', 'Ổ đang có vấn đề'), ' ',
+        troubled().map(v => `${drive(v.root)} ${HEALTH[v.health.condition][2].toLowerCase()}${v.health.summary ? ' (' + v.health.summary + ')' : ''}`).join('; '), '. ',
+        'Gợi ý "Nên giữ" ưu tiên bản trên ổ ổn định. Đừng xoá bản nằm trên ổ tốt khi bản còn lại chỉ nằm trên ổ có vấn đề; nên chép dữ liệu quan trọng ra khỏi ổ đó trước. ',
+        diskLink('Xem báo cáo ổ đĩa'))),
+    el('div', { className: 'note' },
+      el('p', {}, `Công cụ này chỉ đọc, chưa xoá hay di chuyển gì. Con số trên là mức tối đa: chưa tính ${bytes(t.managedWastedBytes)} trùng trong phần mềm đã cài, thư viện tải về và .git, là những chỗ không nên dọn bằng tay, và ${bytes(t.generatedWastedBytes)} bản sao do build tạo ra, build lại là có (xem `,
+        el('a', { href: '#build' }, 'Thư mục build'), ').'),
+      el('p', {}, t.verifiedBytes >= t.wastedBytes
+        ? 'Mọi file trong con số này đã được so toàn bộ nội dung.'
+        : `Đã so toàn bộ nội dung ${bytes(t.verifiedBytes)}. Phần còn lại mới so kích thước cùng ba đoạn đầu, giữa, cuối file; file dưới ${bytes(data.minHashSize)} chỉ so tên và kích thước. Hãy so toàn bộ trước khi xoá.`)),
+    el('h2', {}, 'Từng ổ'),
+    el('p', { className: 'muted' }, 'Cột "Có bản sao" là dung lượng các file trên ổ này còn ít nhất một bản ở chỗ khác.'));
+  const rows = data.volumes.map(v => el('tr', {},
+    el('td', {}, el('b', {}, drive(v.root))),
+    el('td', {}, v.disk >= 0 ? `${v.isHardDisk ? 'HDD' : 'SSD'} số ${v.disk}` : 'không rõ'),
+    data.drivesChecked && el('td', { title: v.health ? [v.health.disk, v.health.summary].filter(Boolean).join(': ') : '' }, healthBadge(v.health)),
+    el('td', { className: 'num' }, bytes(v.scannedBytes)),
+    el('td', { className: 'num' }, bytes(v.duplicatedBytes)),
+    el('td', {}, el('div', { className: 'meter', title: `${percent(v.duplicatedBytes, v.scannedBytes)} dữ liệu trên ổ có bản sao` },
+      el('i', { style: `width:${100 * v.duplicatedBytes / Math.max(1, v.scannedBytes)}%` }))),
+    el('td', { className: 'num' }, percent(v.duplicatedBytes, v.scannedBytes)),
+    el('td', { className: 'num' }, `${bytes(v.freeBytes)} / ${bytes(v.totalBytes)}`),
+    el('td', { className: 'num' }, bytes(v.recycleBinBytes))));
+  root.append(table(['Ổ', 'Ổ vật lý', ...(data.drivesChecked ? ['Tình trạng ổ'] : []), '#Đã quét', '#Có bản sao', '', '#Tỉ lệ', '#Còn trống', '#Thùng rác'], rows));
+  if (data.drivesChecked) {
+    root.append(el('p', { className: 'muted' }, 'Tình trạng ổ lấy từ SMART và nhật ký Windows lúc quét, không đọc dữ liệu trên ổ. ', diskLink('Xem báo cáo ổ đĩa đầy đủ')));
+  }
+
+  if (data.volumes.length > 1) {
+    const max = Math.max(1, ...data.volumeMatrix.flat());
+    root.append(el('h2', {}, 'Ổ nào trùng với ổ nào'),
+      el('p', { className: 'muted' }, 'Dung lượng hai ổ cùng có. Ô trên đường chéo là bản sao thừa ngay trong một ổ.'),
+      el('div', { className: 'scroll' }, el('table', { className: 'heat' },
+        el('thead', {}, el('tr', {}, el('th', {}), data.volumes.map(v => el('th', { className: 'num' }, drive(v.root))))),
+        el('tbody', {}, data.volumeMatrix.map((line, i) => el('tr', {}, el('th', {}, drive(data.volumes[i].root)),
+          line.map((n, j) => el('td', {
+            style: `background:rgba(var(--heat),${n ? 0.06 + 0.4 * n / max : 0})`,
+            title: i === j ? `Thừa trong ${drive(data.volumes[i].root)}: ${bytes(n)}` : `${drive(data.volumes[i].root)} và ${drive(data.volumes[j].root)} cùng có: ${bytes(n)}`,
+          }, n ? bytes(n) : '–'))))))));
+  }
+  return root;
+}
+// Rounds down, so that "100%" only appears when nothing is missing.
+const floorPercent = share => (Math.floor(share * 1000) / 10).toLocaleString('vi-VN') + '%';
+const percent = (a, b) => (b ? 100 * a / b : 0).toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + '%';
+const tile = (value, label) => el('div', { className: 'tile' }, el('b', {}, value), el('span', {}, label));
+const table = (heads, rows) => el('div', { className: 'scroll' }, el('table', {},
+  el('thead', {}, el('tr', {}, heads.map(h => el('th', { className: h.startsWith('#') ? 'num' : '' }, h.replace('#', ''))))),
+  el('tbody', {}, rows)));
+
+function renderIdentical() {
+  return el('section', {},
+    el('p', {}, 'Mỗi nhóm là các thư mục chứa cùng nội dung, kể cả khi tên thư mục khác nhau. Gợi ý "Nên giữ" dựa vào tình trạng ổ (khi đã kiểm tra), rồi chỗ trống trên ổ; bạn là người quyết định. Công cụ không xoá gì.'),
+    listView({
+      items: data.folderGroups, empty: 'Không có mục nào.',
+      text: g => g.folders.map(f => f.path).join('\n'),
+      drives: g => g.folders.map(f => drive(f.path)),
+      extraFilters: [{ label: 'Ẩn phần mềm, thư viện, .git', on: true, test: g => g.folders.every(f => !f.zone) }],
+      render: g => el('article', { className: 'card' },
+        el('div', { className: 'card-head' }, el('b', {}, 'Thừa ' + bytes(g.wastedBytes)), el('span', {}, `${g.folders.length} bản giống nhau`), certainty(g)),
+        g.folders.map((f, i) => folderRow(f, i === g.keep ? badge('good', '✓', 'Nên giữ') : badge('', '=', 'Bản sao'))),
+        el('div', { className: 'facts' }, g.reason), caution(g.caution)),
+    }));
+}
+
+function renderPartial() {
+  return el('section', {},
+    el('p', {}, 'Các cặp thư mục có nhiều file chung. Khi một bên chứa đủ bên kia, bên nhỏ là bản thừa. Khi mỗi bên có file riêng, cần gộp trước rồi mới bỏ được một bên.'),
+    listView({
+      items: data.folderPairs, empty: 'Không có mục nào.',
+      text: p => p.a.path + '\n' + p.b.path,
+      drives: p => [drive(p.a.path), drive(p.b.path)],
+      extraFilters: [
+        { label: 'Ẩn phần mềm, thư viện, .git', on: true, test: p => !p.a.zone && !p.b.zone },
+        { label: 'Chỉ cặp có một bên đã có từ 95% ở bên kia', test: p => !p.unread && Math.max(covered(p.a), covered(p.b)) >= 0.95 },
+      ],
+      render: p => {
+        const role = side => p.unread ? badge('', '?', 'Chưa rõ')
+          : p.keep === null ? badge('warn', '!', 'Cần gộp')
+          : p.keep === side ? badge('good', '✓', 'Nên giữ') : badge('', '=', 'Nằm trong');
+        return el('article', { className: 'card' },
+          el('div', { className: 'card-head' }, el('b', {}, 'Trùng ' + bytes(p.sharedBytes)),
+            el('span', {}, p.reason), certainty(p),
+            p.conflicts > 0 && badge('bad', '!', `${count(p.conflicts)} file nghi hỏng ở một bên`)),
+          folderRow(p.a, role('a')), folderRow(p.b, role('b')), caution(p.caution));
+      },
+    }));
+}
+
+/* The suggestions of the window and of the command line, in full: each points at a group of identical folders or at a pair. */
+function suggested(s) {
+  if (s.kind === 'group') {
+    const g = data.folderGroups[s.index];
+    return { item: g, keep: g.folders[g.keep], remove: g.folders.filter((_, i) => i !== g.keep) };
+  }
+  const p = data.folderPairs[s.index];
+  return p.keep === 'a' ? { item: p, keep: p.a, remove: [p.b] } : { item: p, keep: p.b, remove: [p.a] };
+}
+const quoted = path => '"' + path + '"';
+function renderSuggestions() {
+  return el('section', {},
+    el('p', {}, 'Thư mục có thể bỏ vì thư mục giữ lại đã có đủ nội dung của nó, lớn nhất trước. Danh sách lấy từ hai tab Thư mục giống hệt và Trùng một phần, trừ phần mềm, thư viện, .git, các cặp mà mỗi bên có file riêng và các cặp mới so tên. Bản nên giữ ưu tiên ổ ổn định (khi đã kiểm tra ổ), rồi ổ còn nhiều chỗ trống.'),
+    el('div', { className: 'note' },
+      el('p', {}, 'Dọn Ổ không xoá gì. Đọc từng gợi ý rồi tự quyết định. Gợi ý chưa so toàn bộ nội dung thì so từng byte trước khi xoá: mục "So hai thư mục trước khi xoá một bên" trong DonO.exe, hoặc lệnh dono-cli dupes compare (nút "Chép lệnh so sánh").')),
+    listView({
+      items: data.suggestions, empty: 'Không có gợi ý nào: không thư mục nào chắc chắn là bản sao của thư mục khác.',
+      text: s => { const x = suggested(s); return [x.keep, ...x.remove].map(f => f.path).join('\n'); },
+      drives: s => { const x = suggested(s); return [x.keep, ...x.remove].map(f => drive(f.path)); },
+      extraFilters: [{ label: 'Chỉ gợi ý đã so toàn bộ nội dung', test: s => { const x = suggested(s).item; return !x.namedFiles && !x.sampledFiles; } }],
+      render: s => {
+        const { item, keep, remove } = suggested(s);
+        const verified = !item.namedFiles && !item.sampledFiles;
+        const compare = remove.map(f => `dono-cli dupes compare ${quoted(keep.path)} ${quoted(f.path)}`).join('\n');
+        return el('article', { className: 'card' },
+          el('div', { className: 'card-head' }, el('b', {}, 'Có thể bỏ ' + bytes(s.bytes)),
+            el('span', {}, s.kind === 'group' ? `${item.folders.length} bản giống nhau` : item.reason), certainty(item)),
+          folderRow(keep, badge('good', '✓', 'Giữ')),
+          remove.map(f => folderRow(f, badge('warn', '−', 'Có thể xoá'))),
+          s.kind === 'group' && el('div', { className: 'facts' }, item.reason),
+          caution(item.caution),
+          !verified && el('div', { className: 'facts' }, 'Chưa so toàn bộ nội dung: so từng byte trước khi xoá. ', copyButton(compare, 'Chép lệnh so sánh')));
+      },
+    }));
+}
+
+function renderFiles() {
+  const note = data.fileGroupsTotal > data.fileGroups.length
+    ? ` Trang này liệt kê ${count(data.fileGroups.length)} nhóm lớn nhất trong ${count(data.fileGroupsTotal)} nhóm; danh sách đầy đủ ở ${data.csvFile || 'file .csv cùng thư mục'}.` : '';
+  return el('section', {},
+    el('p', {}, `Các file từ ${bytes(data.minHashSize)} trở lên có cùng nội dung, xếp theo dung lượng thừa.${note}`),
+    listView({
+      items: data.fileGroups, empty: 'Không có mục nào.',
+      text: g => g.copies.map(c => c.path).join('\n'),
+      drives: g => g.copies.map(c => drive(c.path)),
+      extraFilters: [{ label: 'Ẩn file đã nằm trong các thư mục trùng', on: true, test: g => !g.inFolderPair }],
+      render: g => el('article', { className: 'card' },
+        el('div', { className: 'card-head' }, el('b', {}, 'Thừa ' + bytes(g.wastedBytes)),
+          el('span', {}, `${count(g.userCopies)} bản, mỗi bản ${bytes(g.size)}`
+            + (g.generatedCopies ? `, thêm ${count(g.generatedCopies)} bản do build tạo ra (không tính)` : '')),
+          g.verified ? badge('good', '✓', 'Đã so toàn bộ nội dung') : el('span', { className: 'muted' }, 'Mới so mẫu nội dung')),
+        g.copies.map(c => el('div', { className: 'row' }, el('span', { className: 'muted' }, day(c.modified)),
+          el('span', { className: 'path' }, c.path), copyButton(c.path, 'Chép đường dẫn'),
+          c.origin && el('div', { className: 'facts' }, el('span', { className: 'tag' }, originNames[c.origin]))))),
+    }));
+}
+
+function buildParts(f) {
+  const parts = [['cache', f.cacheBytes], ['product', f.productBytes], ['copy', f.copyBytes]]
+    .filter(([, n]) => n > 0).map(([k, n]) => `${originNames[k].toLowerCase()} ${bytes(n)}`);
+  if (f.userBytes > 0) parts.push(`dữ liệu riêng ${bytes(f.userBytes)} (${count(f.userFiles)} file)`);
+  return `${count(f.files)} file: ${parts.join(', ')}. Sửa gần nhất ${day(f.newest)}.`;
+}
+function renderBuild() {
+  const t = data.totals;
+  const note = data.buildFoldersTotal > data.buildFolders.length
+    ? ` Trang này liệt kê ${count(data.buildFolders.length)} thư mục lớn nhất trong ${count(data.buildFoldersTotal)}.` : '';
+  return el('section', {},
+    el('p', {}, `Thư mục do công cụ lập trình và IDE tạo ra: cache (.vs, ipch, obj…) và nơi build ghi kết quả (bin, build, Release… nằm cạnh file dự án). ${bytes(t.regenerableBytes)} trong đó build lại là có, nên không tính vào bản sao thừa. Cách dọn đúng là Clean Solution hoặc xoá cả thư mục cache, không phải xoá từng bản trùng.${note}`),
+    el('div', { className: 'note' },
+      el('p', {}, badge('warn', '!', 'Dữ liệu riêng'), ' File mà build không tạo ra (mô hình .weights, ảnh, cấu hình…) vẫn là dữ liệu của bạn, kể cả khi nằm trong bin. Chuyển chúng ra chỗ khác trước khi dọn thư mục đó.'),
+      el('p', {}, 'Sản phẩm build (.exe, .dll, .pdb…) có lại khi build từ mã nguồn, nhưng bản đã giao cho khách không build lại ra giống hệt. DLL của bên thứ ba chép vào bin chỉ có lại khi còn nguồn gốc của nó.')),
+    listView({
+      items: data.buildFolders, empty: 'Không có mục nào.', text: f => f.path, drives: f => [drive(f.path)],
+      extraFilters: [{ label: 'Chỉ thư mục có dữ liệu riêng', test: f => f.userBytes > 0 }],
+      render: f => el('article', { className: 'card' },
+        el('div', { className: 'card-head' }, el('b', {}, bytes(f.bytes)),
+          el('span', {}, f.kind === 'cache' ? 'Cache, tạo lại toàn bộ' : 'Kết quả build, xét từng file'),
+          f.userBytes > 0 ? badge('warn', '!', `Có ${bytes(f.userBytes)} dữ liệu riêng`) : badge('good', '✓', 'Chỉ có file build lại là có')),
+        el('div', { className: 'row' }, el('span', { className: 'muted' }, f.kind === 'cache' ? 'Cache' : 'Build'),
+          el('span', { className: 'path' }, f.path), copyButton(f.path, 'Chép đường dẫn'),
+          el('div', { className: 'facts' }, f.reason + ' ' + buildParts(f))),
+        f.largestUserFiles.length > 0 && el('details', { className: 'facts' }, el('summary', {}, 'File dữ liệu lớn nhất'),
+          f.largestUserFiles.map(u => el('div', {}, el('span', { className: 'path' }, u.path), `, ${bytes(u.size)}`)))),
+    }));
+}
+
+const verdicts = {
+  keep: () => badge('good', '✓', 'Bản chính'),
+  redundant: () => badge('', '=', 'Bản thừa'),
+  work: () => badge('warn', '!', 'Còn việc dở'),
+  diverged: () => badge('warn', '⑂', 'Rẽ nhánh'),
+  server: () => badge('', '▤', 'Kho máy chủ'),
+  linked: () => badge('', '↳', 'Đi kèm'),
+  unknown: () => badge('bad', '?', 'Cần xem tay'),
+};
+function cloneFacts(c) {
+  const work = [];
+  if (c.modified) work.push(`${count(c.modified)} file đang sửa`);
+  if (c.untracked) work.push(`${count(c.untracked)} mục mới chưa thêm vào git`);
+  if (c.stashes) work.push(`${c.stashes} stash`);
+  if (c.onlyHere) work.push(`${count(c.onlyHere)} commit bản chính chưa có`);
+  if (c.unpushed && c.kind !== 'bare') work.push(c.hasRemote ? `${count(c.unpushed)} commit chưa push` : `${count(c.unpushed)} commit, không có remote`);
+  const version = c.commit ? `${c.branch || 'HEAD rời'} @ ${c.commit}, ${day(c.date)}: ${c.subject}` : 'chưa có commit';
+  return el('div', { className: 'facts' },
+    el('div', {}, c.error ? 'Không đọc được: ' + c.error : version),
+    el('div', {}, `${bytes(c.bytes)}, ${c.branches} nhánh`, c.behind ? `, thiếu ${count(c.behind)} commit so với bản chính` : '',
+      ' ', c.shallow && el('span', { className: 'tag' }, 'clone rút gọn'), ' ',
+      c.kind === 'linked' && el('span', { className: 'tag' }, 'worktree hoặc submodule'), c.kind === 'bare' && el('span', { className: 'tag' }, 'bare')),
+    !c.error && el('div', {}, work.length ? 'Có riêng: ' + work.join(', ') + '.' : 'Không có gì riêng.'),
+    c.filesOnlyHere === 0 && work.length > 0 && el('div', {}, `Mọi file, kể cả .git, đều thấy ở bản chính (file dưới ${bytes(data.minHashSize)} mới so tên và kích thước).`),
+    c.keepsakesTotal > 0 && el('details', {}, el('summary', {}, `${count(c.keepsakesTotal)} mục bị .gitignore bỏ qua, có thể là cấu hình riêng`),
+      c.keepsakes.map(k => el('div', { className: 'path' }, k)), c.keepsakesTotal > c.keepsakes.length && el('div', {}, '…')),
+    c.fetchCommand && el('details', {}, el('summary', {}, 'Lệnh lấy commit còn thiếu về bản chính'),
+      el('div', {}, el('code', {}, c.fetchCommand), ' ', copyButton(c.fetchCommand, 'Chép lệnh')),
+      el('div', {}, 'Lệnh này chỉ thêm commit vào bản chính, không đổi nhánh hay file đang làm. File đang sửa và stash phải commit trước.')));
+}
+function renderGit() {
+  if (!data.gitScanned) return el('section', {}, el('p', {}, 'Lần chạy này không phân tích git.'));
+  return el('section', {},
+    el('p', {}, 'Các bản có chung lịch sử hoặc chung remote được xếp vào một nhóm. "Bản chính" là bản có nhiều commit nhất, không hẳn là bản bạn đang dùng. "Rẽ nhánh" nghĩa là bản đó có commit riêng, có thể là một hướng phát triển khác. "Kho máy chủ" là kho bare, thường là bản sao lưu. "Đi kèm" là submodule hoặc worktree của dự án khác. Công cụ không kết nối mạng, nên "chưa push" tính theo lần fetch hoặc push gần nhất.'),
+    listView({
+      items: data.gitGroups, empty: 'Không có mục nào.',
+      text: g => g.name + '\n' + g.clones.map(c => c.path).join('\n'),
+      drives: g => g.clones.map(c => drive(c.path)),
+      extraFilters: [
+        { label: 'Chỉ dự án có nhiều bản', on: true, test: g => independent(g) > 1 },
+        { label: 'Chỉ dự án còn việc dở', test: g => g.clones.some(c => c.modified || c.untracked || c.stashes || c.onlyHere || c.unpushed) },
+      ],
+      render: g => el('article', { className: 'card' },
+        el('div', { className: 'card-head' }, el('b', {}, g.name), el('span', {}, `${g.clones.length} bản, ${bytes(g.clones.reduce((s, c) => s + c.bytes, 0))}`)),
+        g.clones.map(c => el('div', { className: 'row' }, verdicts[c.verdict](), el('span', { className: 'path' }, c.path),
+          copyButton(c.path, 'Chép đường dẫn'), cloneFacts(c)))),
+    }));
+}
+
+function renderArchives() {
+  return el('section', {},
+    el('p', {}, 'File nén nằm cạnh một thư mục cùng tên, nhiều khả năng đã giải nén. Công cụ chưa mở file nén để đối chiếu, nên hãy kiểm tra trước khi bỏ một trong hai.'),
+    listView({
+      items: data.archives, empty: 'Không có mục nào.', text: a => a.path, drives: a => [drive(a.path)],
+      render: a => el('article', { className: 'card' },
+        el('div', { className: 'row', style: 'border:0' }, el('span', {}, bytes(a.bytes)), el('span', { className: 'path' }, a.path), copyButton(a.path, 'Chép đường dẫn')),
+        el('div', { className: 'row' }, el('span', {}, bytes(a.folderBytes)), el('span', { className: 'path' }, a.folder), copyButton(a.folder, 'Chép đường dẫn'))),
+    }));
+}
+
+function renderConflicts() {
+  return el('section', {},
+    el('p', {}, 'Các file này trùng tên, kích thước và giờ sửa, tức là từng là bản sao của nhau, nhưng nội dung hiện khác nhau. Đừng xoá bản nào khi chưa mở ra xem. "File hỏng" nghĩa là file không còn mở đầu đúng định dạng. Công cụ chỉ kiểm tra phần đầu, nên thư mục không có nhãn này chưa chắc đã nguyên vẹn.'),
+    listView({
+      items: data.conflicts, empty: 'Không có mục nào.',
+      text: g => g.folders.map(f => f.path).join('\n') + '\n' + g.files.map(f => f.name).join('\n'),
+      drives: g => g.folders.map(f => drive(f.path)),
+      extraFilters: [{ label: 'Ẩn phần mềm, thư viện, .git', on: true, test: g => !g.managed }],
+      render: g => el('article', { className: 'card' },
+        el('div', { className: 'card-head' }, el('b', {}, `${count(g.filesTotal)} file khác nội dung`)),
+        g.folders.map(f => el('div', { className: 'row' },
+          f.damaged ? badge('bad', '!', `${count(f.damaged)} file hỏng`) : badge('', '?', 'Chưa thấy hỏng'),
+          el('span', { className: 'path' }, f.path), copyButton(f.path, 'Chép đường dẫn'))),
+        el('details', { className: 'facts' }, el('summary', {}, 'Danh sách file'),
+          g.files.map(f => el('div', {}, el('span', { className: 'path' }, f.name), `, ${bytes(f.size)}, ${day(f.modified)}`,
+            f.damaged.length ? '. Hỏng ở: ' + f.damaged.map(i => g.folders[i].path).join('; ') : '')),
+          g.filesTotal > g.files.length && el('div', {}, '…'))),
+    }));
+}
+
+function renderSkipped() {
+  return el('section', {},
+    el('p', {}, `Có ${count(data.cloudFiles)} file chỉ nằm trên mạng (OneDrive…) không được mở, để khỏi tải về.`),
+    el('h2', {}, `Không đọc được (${count(data.errors.length)})`),
+    data.errors.length ? table(['Đường dẫn', 'Lý do'], data.errors.slice(0, 500).map(e => el('tr', {}, el('td', { className: 'path' }, e.path), el('td', {}, e.message)))) : el('p', { className: 'muted' }, 'Không có.'),
+    el('h2', {}, `Liên kết thư mục không đi theo (${count(data.skippedLinks.length)})`),
+    data.skippedLinks.length ? table(['Đường dẫn'], data.skippedLinks.slice(0, 500).map(p => el('tr', {}, el('td', { className: 'path' }, p)))) : el('p', { className: 'muted' }, 'Không có.'));
+}
+
+const tabs = [
+  ['tong-quan', 'Tổng quan', renderOverview],
+  ['goi-y', `Gợi ý giữ/bỏ (${count(data.suggestions.length)})`, renderSuggestions],
+  ['thu-muc', `Thư mục giống hệt (${count(data.folderGroups.length)})`, renderIdentical],
+  ['mot-phan', `Trùng một phần (${count(data.folderPairs.length)})`, renderPartial],
+  ['file', `File trùng (${count(data.fileGroupsTotal)})`, renderFiles],
+  ['build', `Thư mục build (${count(data.buildFoldersTotal)})`, renderBuild],
+  ['nghi-hong', `Nghi hỏng (${count(conflictFiles(data.conflicts))})`, renderConflicts],
+  ['git', `Git (${count(data.gitGroups.filter(g => independent(g) > 1).length)})`, renderGit],
+  ['file-nen', `File nén đã giải nén (${count(data.archives.length)})`, renderArchives],
+  ['bo-qua', 'Bỏ qua', renderSkipped],
+];
+const rendered = {};
+function open(id) {
+  const tab = tabs.find(t => t[0] === id) || tabs[0];
+  rendered[tab[0]] ||= tab[2]();
+  document.getElementById('main').replaceChildren(rendered[tab[0]]);
+  for (const b of document.getElementById('tabs').children) b.setAttribute('aria-selected', b.dataset.id === tab[0]);
+}
+document.getElementById('subtitle').textContent = `Quét lúc ${new Date(data.createdUtc).toLocaleString('vi-VN')}: ${data.roots.join('  ')}`;
+document.getElementById('tabs').append(...tabs.map(([id, label]) => {
+  const b = el('button', { type: 'button', role: 'tab', onclick: () => { location.hash = id; } }, label);
+  b.dataset.id = id;
+  return b;
+}));
+addEventListener('hashchange', () => open(location.hash.slice(1)));
+open(location.hash.slice(1));
+</script>
+</body>
+</html>

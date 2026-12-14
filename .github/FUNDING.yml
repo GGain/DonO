@@ -1,0 +1,3 @@
+# Nút "Sponsor" trên GitHub, trỏ tới trang ủng hộ bằng mã QR (docs/REQUIREMENTS.md, D-13).
+# Bỏ dấu # khi đã điền tên tài khoản GitHub và đã có ảnh docs/images/donate-qr.png.
+# custom: ["https://github.com/<tai-khoan-github>/DonO/blob/main/DONATE.md"]
