@@ -336,7 +336,7 @@ flowchart TD
 Khác với tìm trùng (đọc nội dung rất nhiều file), chức năng này chỉ đọc danh mục thư mục, tải nhỏ hơn nhiều. Vì vậy:
 
 - Vẫn quét ổ nguy hiểm, nhưng một luồng, dừng ngay khi có lỗi thiết bị.
-- Đầu báo cáo có lời nhắc: "Ổ này đang có dấu hiệu hỏng. Giải phóng dung lượng không làm ổ khoẻ lại; hãy sao lưu dữ liệu quan trọng trước."
+- Đầu báo cáo có lời nhắc: "DonO xếp ổ này ở mức Nguy hiểm; ổ chưa chắc sẽ hỏng. Giải phóng dung lượng không làm đổi mức này; hãy sao lưu dữ liệu quan trọng trước."
 - Có `--skip-failing-disks` cho ai muốn từ chối như `dupes`.
 
 ## 6. Kiến trúc và mã nguồn

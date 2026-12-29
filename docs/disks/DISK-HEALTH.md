@@ -1,6 +1,7 @@
 # Dọn Ổ — Thông tin và tình trạng ổ đĩa (DISK-HEALTH.md)
 
 > Thiết kế phần đọc thông tin ổ, đọc lỗi ổ trong nhật ký Windows và cảnh báo bất thường: lệnh `dono-cli disks`, mã trong `src/DonO.Core/Disks`, `src/DonO.Native/PhysicalDiskReader.cs` và `src/DonO.Native/StoragePoolReader.cs` (nhóm ổ Storage Spaces, §10).
+> Bộ rule của DonO để xếp mức, và cơ chế đọc rule từ file (đã có thiết kế, mã chưa làm): [HEALTH-RULES.md](HEALTH-RULES.md).
 > Nghĩa của từng chỉ số SMART theo hãng: [SMART-ATTRIBUTES.md](SMART-ATTRIBUTES.md). Số đo trên ổ thật và kịch bản chạy thử: §9.2, §9.3.
 > Yêu cầu: [REQUIREMENTS FR-26](../REQUIREMENTS.md). Kiến trúc: [DESIGN §A2, §A5.3](../DESIGN.md).
 
@@ -23,6 +24,7 @@ Các công cụ hiện có chỉ đọc SMART và so với ngưỡng của hãng
 - **Nhẹ cho ổ yếu.** Không có thao tác nào bắt ổ quay hay đọc dữ liệu. Phần lớn thời gian chạy là đọc nhật ký Windows (§3.3).
 - **Giải thích được.** Mỗi cảnh báo nói *cái gì*, *bao nhiêu lần*, *lúc nào*, và *nên làm gì*, bằng lời của người không rành kỹ thuật.
 - **Không báo động thừa.** Ổ cắm rút (USB, thẻ nhớ, ổ ảo) được phép xuất hiện và biến mất. Lần khởi động lại không tính là mất điện. Thông tin "nguồn số liệu" chỉ ở mức Info, không làm ổ đổi màu.
+- **Đánh giá, không khẳng định.** Mức của ổ là ý kiến của DonO từ các dấu hiệu đọc được; ổ Nguy hiểm chưa chắc sẽ hỏng, ổ Tốt vẫn có thể hỏng.
 - **Không quyết định thay người dùng.** Lệnh chỉ báo cáo. Việc sao lưu, thay cáp hay chạy chkdsk là của người dùng.
 
 ## 3. Nguồn dữ liệu
@@ -148,6 +150,10 @@ DiskHealthReport ── Disks: DiskHealth(Disk, Level, Findings, Latest)
 - `DiskHealthReport.Pools`: mỗi nhóm ổ Storage Spaces một `PoolHealthReport` (nhóm, mức, phát hiện). `DiskFinding.Disk` cho biết phát hiện về nhóm nói tới ổ thành viên nào. Chi tiết ở §10.2.
 
 ## 5. Quy tắc cảnh báo
+
+> Mức là đánh giá của DonO từ các dấu hiệu đọc được. Nó không khẳng định ổ sẽ hỏng, cũng không bảo đảm ổ sẽ không hỏng ([HEALTH-RULES.md §1](HEALTH-RULES.md#1-mức-của-dono-nói-gì-và-không-nói-gì)).
+>
+> Phần này mô tả quy tắc đang chạy trong mã. Thiết kế để thay thế, với 5 mức và ngưỡng nằm trong file: [HEALTH-RULES.md](HEALTH-RULES.md). Những trường hợp sẽ đổi mức: [HEALTH-RULES.md §8.1](HEALTH-RULES.md#81-mức-nào-thay-đổi). Cách tính ở §5.3 giữ nguyên.
 
 Quy tắc riêng cho nhóm ổ và ổ ảo Storage Spaces ở §10.3.
 
@@ -461,7 +467,7 @@ Cấu hình: Windows 10 hoặc 11, khoảng xét 30 ngày. Càng có nhiều lo�
 ## 10. Nhóm ổ Storage Spaces
 
 Storage Spaces của Windows gộp nhiều ổ thật thành một nhóm (pool), rồi tạo từ nhóm đó các ổ ảo. Ổ ảo mang chữ ổ và hiện như một ổ riêng (loại kết nối `Spaces`), nhưng không có SMART. Các ổ thật trong nhóm thì không có phân vùng mang chữ ổ. Nếu chỉ xét từng ổ riêng lẻ:
-- ổ ảo luôn "Tốt", kể cả khi một ổ bên dưới sắp hỏng hay đã mất;
+- ổ ảo luôn "Tốt", kể cả khi một ổ bên dưới có vấn đề hay đã mất;
 - ổ thật trong nhóm trông như ổ trống, dễ bị format nhầm;
 - bước kiểm tra ổ trước khi tìm trùng ([DUPES.md §4.3](../dupscan/DUPES.md)) cho rằng đọc ổ ảo là an toàn.
 

@@ -37,7 +37,7 @@
 DonO/
 ├── .github/                    # CI, mẫu issue (báo lỗi, đề xuất app, báo cáo thư mục), mẫu PR
 ├── docs/                       # REQUIREMENTS, DESIGN, RULES, GUI (ứng dụng cửa sổ)
-│   ├── disks/                  # DISK-HEALTH.md: thông tin và tình trạng ổ đĩa; SMART-ATTRIBUTES.md: chỉ số SMART theo hãng
+│   ├── disks/                  # DISK-HEALTH.md: thông tin và tình trạng ổ đĩa; HEALTH-RULES.md: rule và ngưỡng xếp mức ổ; SMART-ATTRIBUTES.md: chỉ số SMART theo hãng
 │   ├── dupscan/                # DUPES.md: tìm dữ liệu trùng và gợi ý xoá; BUILD-FOLDERS.md: thư mục build
 │   └── images/                 # Ảnh cho tài liệu, gồm donate-qr.png
 ├── rules/                      # Kho rule (dữ liệu), phát hành kèm chữ ký
@@ -116,6 +116,7 @@ DonO.DupScan không phụ thuộc DonO.Core: phần tìm trùng không biết g�
 ├── journal\<sessionId>.jsonl
 ├── history.jsonl
 ├── disks\history.jsonl   # lịch sử số liệu ổ đĩa (FR-26, docs/disks/DISK-HEALTH.md §7). Không đọc hay ghi được thì lệnh vẫn chạy và báo lý do; không ghi sang chỗ khác
+├── disks\disk-rules.json # tuỳ chọn: ngưỡng và mức do người dùng đổi, ghép vào rule gốc (docs/disks/HEALTH-RULES.md §7)
 ├── dupes\               # chỉ mục và bộ nhớ đệm của dono-cli dupes; báo cáo ở Documents\DonO (docs/dupscan/DUPES.md §5)
 ├── webview2\            # dữ liệu của WebView2 để DonO.exe hiện báo cáo HTML (docs/GUI.md §5)
 ├── relocations.json

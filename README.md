@@ -35,7 +35,7 @@ Lộ trình đầy đủ ở [REQUIREMENTS.md §7](docs/REQUIREMENTS.md).
 - Khi có chức năng dọn, mặc định chỉ chọn những gì chắc chắn tự tạo lại được, và không có gì bị xoá trước bước xác nhận.
 - Không bao giờ đụng tới tài liệu, ảnh, mật khẩu, khoá đăng nhập, Program Files hay phần lõi của Windows.
 - Không đi xuyên liên kết thư mục (junction, symlink), nên không xoá nhầm sang chỗ khác.
-- Không đọc nội dung file trên ổ đang có dấu hiệu hỏng, trừ khi bạn yêu cầu, vì đọc nhiều có thể làm ổ hỏng nhanh hơn.
+- Không đọc nội dung file trên ổ mà DonO xếp mức Nguy hiểm, trừ khi bạn yêu cầu, vì đọc nhiều có thể làm ổ hỏng nhanh hơn.
 - Không gửi dữ liệu của bạn đi đâu. Mạng chỉ dùng để tải rule và kiểm tra bản mới.
 - Mã nguồn mở, ai cũng kiểm tra được.
 
@@ -88,6 +88,8 @@ Lệnh chỉ đọc thông tin thiết bị và nhật ký của Windows, không
 - `--history <FILE>` dùng file lịch sử khác, mỗi máy một file. `--no-save` không lưu lần đọc này. Không đọc hay ghi được file lịch sử thì lệnh vẫn in kết quả, kèm lời giải thích vì sao.
 - `--days 7` chỉ xét 7 ngày gần nhất (mặc định 30). `--json` xuất dữ liệu cho kịch bản; khi đó báo cáo HTML chỉ được ghi nếu có `--html`.
 
+> **Mức của ổ là đánh giá của DonO, không phải kết luận ổ sẽ hỏng.** DonO chỉ dựa vào những dấu hiệu đọc được. Ổ ở mức Nguy hiểm vẫn có thể chạy tiếp lâu; ổ ở mức Tốt vẫn có thể hỏng đột ngột. Dữ liệu quan trọng luôn cần có bản sao lưu ở ổ khác.
+
 Cách DonO đánh giá từng cảnh báo: [DISK-HEALTH.md](docs/disks/DISK-HEALTH.md). Nghĩa của từng chỉ số SMART theo hãng: [SMART-ATTRIBUTES.md](docs/disks/SMART-ATTRIBUTES.md).
 
 ### Tìm dữ liệu trùng
@@ -127,6 +129,7 @@ Cách tìm trùng và cách chọn bản nên giữ: [DUPES.md](docs/dupscan/DUP
 | [RULES.md](docs/RULES.md) | Đặc tả rule, cách viết và đóng góp rule |
 | [GUI.md](docs/GUI.md) | Cửa sổ `DonO.exe`: màn hình, báo cáo nhúng, đọc SMART có quyền quản trị |
 | [DISK-HEALTH.md](docs/disks/DISK-HEALTH.md) | Kiểm tra ổ đĩa: nguồn số liệu, quy tắc cảnh báo, báo cáo HTML |
+| [HEALTH-RULES.md](docs/disks/HEALTH-RULES.md) | Bộ rule của DonO để xếp mức ổ đĩa, cơ chế đọc rule từ file, số liệu tham khảo (thiết kế) |
 | [SMART-ATTRIBUTES.md](docs/disks/SMART-ATTRIBUTES.md) | Chỉ số SMART theo hãng và dòng ổ, nguồn và mức tin cậy |
 | [DUPES.md](docs/dupscan/DUPES.md) | Tìm dữ liệu trùng, chọn bản nên giữ, ghép với kiểm tra ổ |
 | [BUILD-FOLDERS.md](docs/dupscan/BUILD-FOLDERS.md) | Nhận diện thư mục build và file do build tạo ra |

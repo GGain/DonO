@@ -183,6 +183,7 @@ Ký hiệu *(GĐx)* là giai đoạn triển khai (mục 7).
   - Chỉ đọc. Không cần admin, trừ SMART của ổ sau card SAS/RAID. Không đọc sector hay file trên ổ.
   - Lưu lịch sử số liệu của DonO để thấy xu hướng. Dùng thêm lịch sử của CrystalDiskInfo nếu có.
   - Mỗi cảnh báo nói rõ cái gì, bao nhiêu lần, lúc nào và nên làm gì.
+  - Mức của ổ: Tốt, Lưu ý, Cần theo dõi, Nguy hiểm, và Chưa rõ khi không có số liệu. Mức là đánh giá của riêng DonO từ các dấu hiệu đọc được, có ghi lý do; số liệu của các hãng chỉ để tham khảo. Mọi chỗ hiện mức đều nói rõ: mức không khẳng định ổ sẽ hỏng, cũng không bảo đảm ổ sẽ không hỏng. Điều kiện, ngưỡng và mức nằm trong file rule, đổi được mà không sửa mã. (docs/disks/HEALTH-RULES.md)
 
   - Báo cáo HTML: trang tổng quan trước, rồi chi tiết từng ổ; màu cảnh báo luôn kèm biểu tượng và chữ; biểu đồ có bảng số liệu đi kèm; mọi thuật ngữ có tooltip và phần giải thích đầy đủ.
 

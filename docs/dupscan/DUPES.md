@@ -11,7 +11,7 @@ Sau vài năm dùng máy, cùng một dữ liệu thường có nhiều bản: �
 
 - bản nào giống hệt bản nào, kể cả khi tên thư mục khác nhau;
 - bỏ bản nào thì không mất gì, và bản nào chưa chắc chắn;
-- bản nào nằm trên ổ đang có vấn đề, vì xoá nhầm bản trên ổ tốt mà giữ bản trên ổ sắp hỏng là mất dữ liệu.
+- bản nào nằm trên ổ đang có vấn đề, vì xoá nhầm bản trên ổ tốt mà giữ bản trên ổ có vấn đề thì có thể mất dữ liệu.
 
 ## 2. Nguyên tắc
 
@@ -81,7 +81,7 @@ Ngoại lệ: `FailingDiskException` (định đọc ổ nguy hiểm), `DiskFail
 **Nhóm thư mục giống hệt**, xét lần lượt:
 
 1. bản thuộc phần mềm đang cài;
-2. bản trên ổ có tình trạng tốt hơn: Tốt, rồi Chưa rõ (không có trong kết quả kiểm tra), rồi Nên xem lại, cuối cùng Nguy hiểm;
+2. bản trên ổ có tình trạng tốt hơn theo đánh giá của DonO: Tốt, rồi Chưa rõ (không có trong kết quả kiểm tra), rồi Nên xem lại, cuối cùng Nguy hiểm. Mức này không khẳng định ổ sẽ hỏng hay không ([HEALTH-RULES.md §1](../disks/HEALTH-RULES.md#1-mức-của-dono-nói-gì-và-không-nói-gì)), nên chỉ dùng để chọn giữa các bản giống nhau;
 3. bản trên ổ còn trống nhiều nhất (theo tỉ lệ);
 4. bản có đường dẫn ngắn nhất.
 

@@ -57,6 +57,7 @@ Cửa sổ mở ở màn hình Ổ đĩa, vì đó là việc làm được ngay
 
 - Danh sách ổ chỉ hỏi Windows tên nhãn và dung lượng (`DriveInfo`), không đọc gì trên ổ. Nút "Làm mới" đọc lại khi cắm thêm ổ.
 - Kết quả: một dải màu theo mức nặng nhất (Nguy hiểm, Nên xem lại, Tốt) với câu kết luận như CLI, một thẻ cho mỗi ổ (số ổ, chữ ổ, model, loại, dung lượng, nhiệt độ, mức và phát hiện chính), các lời nhắc của `DiskCheck.Notes`, rồi báo cáo HTML.
+- Mức là đánh giá của DonO, không phải kết luận ổ sẽ hỏng. Câu chữ trên màn hình theo đúng cách nói ở [HEALTH-RULES.md §1](disks/HEALTH-RULES.md#1-mức-của-dono-nói-gì-và-không-nói-gì).
 - **Bỏ chọn "Lưu báo cáo thành file"** thì báo cáo vẫn hiện trong cửa sổ: nó được ghi vào `%TEMP%\DonO\` và bị xoá khi đóng app. Khác với `--no-html`, vì trong cửa sổ không có chỗ nào khác để xem chi tiết.
 - Hủy giữa chừng thì lần đọc **không** được ghi vào lịch sử: `DiskHealthCheck.Run` xét yêu cầu hủy giữa các bước và trước khi lưu.
 
