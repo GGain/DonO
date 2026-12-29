@@ -28,12 +28,19 @@ internal sealed class HashCache : IDisposable
     private const int RecordSize = 4 + 8 + 8 + 8 + 1 + 16;
 
     private readonly Dictionary<HashKey, UInt128> _hashes = [];
-    private readonly FileStream? _file;
+    private FileStream? _file;
+    public int Added { get; private set; }
+    public int Loaded { get; }
+    public int Removed { get; private set; }
     private readonly byte[] _record = new byte[RecordSize];
 
+    private readonly bool _bulk;
+
+    /// <param name="bulk">Buffer writes only while constructing the replacement cache.</param>
     /// <param name="path">Cache file, or null to keep the hashes in memory only.</param>
-    public HashCache(string? path)
+    public HashCache(string? path, bool bulk = false)
     {
+        _bulk = bulk;
         if (path is null)
         {
             return;
@@ -54,6 +61,7 @@ internal sealed class HashCache : IDisposable
         // Drop a record cut in half by a crash.
         _file.SetLength(_file.Length / RecordSize * RecordSize);
         _file.Seek(0, SeekOrigin.End);
+        Loaded = _hashes.Count;
     }
 
     public bool TryGet(HashKey key, out UInt128 hash)
@@ -68,6 +76,7 @@ internal sealed class HashCache : IDisposable
     {
         lock (_hashes)
         {
+            Added++;
             _hashes[key] = hash;
             if (_file is null)
             {
@@ -81,8 +90,38 @@ internal sealed class HashCache : IDisposable
             _record[28] = (byte)key.Kind;
             BinaryPrimitives.WriteUInt128LittleEndian(_record.AsSpan(29), hash);
             _file.Write(_record);
-            _file.Flush();
+            if (!_bulk) _file.Flush();
         }
+    }
+
+    // Called only after a complete fresh scan. One output directory owns one snapshot.
+    public void Compact(Indexing.FileIndex index)
+    {
+        if (_file is null || Loaded == 0) return;
+        var live = new HashSet<HashKey>();
+        foreach (var f in index.Files)
+        {
+            var serial = index.Volumes[index.Dirs[f.Dir].Volume].Serial;
+            live.Add(new(serial, f.FileId, f.Size, f.LastWriteTimeUtc, HashKind.Sample));
+        }
+        var path = _file.Name;
+        var temp = path + "." + Guid.NewGuid().ToString("N");
+        if (_hashes.Keys.All(k => live.Contains(k with { Kind = HashKind.Sample }))) return;
+        try
+        {
+            using (var clean = new HashCache(temp, bulk: true))
+            {
+                foreach (var (key, hash) in _hashes)
+                {
+                    if (live.Contains(key with { Kind = HashKind.Sample })) clean.Add(key, hash);
+                    else Removed++;
+                }
+            }
+            _file.Dispose();
+            _file = null;
+            File.Move(temp, path, overwrite: true);
+        }
+        finally { File.Delete(temp); }
     }
 
     public void Flush()

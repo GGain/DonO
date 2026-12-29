@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using DonO.DupScan.Indexing;
+using DonO.DupScan.Analysis;
 
 namespace DonO.DupScan.Reporting;
 
@@ -29,6 +30,11 @@ internal sealed record ReportModel(
     string? DiskReport,
     string? CsvFile = null)
 {
+    public List<LocationGroup> Locations { get; init; } = [];
+    public object? Performance { get; init; }
+    public object? Rules { get; init; }
+    public bool Incomplete { get; init; }
+
     /// <summary>
     /// Folders that may go, largest first: the copies in a group of identical folders, and the side of a pair that the other side
     /// holds whole. Program-managed folders (applications, libraries, .git), pairs that each hold files of their own and pairs
@@ -87,7 +93,7 @@ internal sealed record ReportVolume(
 
 /// <param name="GeneratedBytes">Part of <paramref name="Bytes"/> that a build makes again; never counted as "only here".</param>
 internal sealed record ReportFolder(
-    string Path, long Bytes, int Files, long BytesOnlyHere, int FilesOnlyHere, DateTime? Newest, string? Zone, long GeneratedBytes);
+    string Path, long Bytes, int Files, long BytesOnlyHere, int FilesOnlyHere, DateTime? Newest, string? Zone, long GeneratedBytes, int Id = -1);
 
 /// <param name="NamedFiles">Matches by name and size only.</param>
 /// <param name="SampledFiles">Matches by a sample of the content.</param>

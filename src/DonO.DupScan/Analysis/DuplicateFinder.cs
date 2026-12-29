@@ -63,7 +63,17 @@ internal sealed class DuplicateFinder(FileIndex index, HashCache cache, DiskAcce
             classes.AddRange(group.Size >= minHashSize ? ClassifyByContent(group) : ClassifyByName(group));
         }
 
-        return new Duplicates(classes, MapFilesToClasses(classes));
+        var ignored = index.Hits.Where(h => h.File >= 0).Select(h => h.File).ToHashSet();
+        if (ignored.Count > 0)
+        {
+            foreach (var c in classes.Where(c => c.Confidence != Confidence.NameAndSize))
+                foreach (var f in c.Members.Where(ignored.Contains)) index.IgnoredMatches.Add(f);
+            classes = classes.Select(c => c with { Members = c.Members.Where(m => !ignored.Contains(m)).ToArray() })
+                .Where(c => c.Members.Length > 1).ToList();
+        }
+        var map = MapFilesToClasses(classes);
+        foreach (var f in ignored) map[f] = -1;
+        return new Duplicates(classes, map);
     }
 
     private IEnumerable<DuplicateClass> ClassifyByContent(SizeGroup group)

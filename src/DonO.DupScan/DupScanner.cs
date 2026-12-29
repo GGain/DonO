@@ -27,6 +27,11 @@ public sealed record DriveHealth(DriveCondition Condition, string Disk, string? 
 public sealed record DupScanOptions
 {
     /// <summary>Folder of the index and of the cache of file hashes, kept for the next run. It is left out of the scan.</summary>
+    public string[] Locations { get; init; } = [];
+    public string? RulesFile { get; init; }
+    public string[] ExtraRules { get; init; } = [];
+    public bool Interactive { get; init; }
+    public bool SnapshotOnly { get; init; }
     public required string Output { get; init; }
 
     /// <summary>
@@ -87,7 +92,11 @@ public sealed record DupScanResult(
     int GitProjects,
     int BuildFolders,
     string ReportPath,
-    string CsvPath);
+    string CsvPath)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public AnalysisSession? Session { get; init; }
+}
 
 /// <summary>A run would read drives whose disk is failing. Reading every file can make such a disk fail sooner.</summary>
 public sealed class FailingDiskException(IReadOnlyList<char> drives)
@@ -119,20 +128,27 @@ public static class DupScanner
     /// <summary>Lists <paramref name="paths"/>, compares the candidates and writes the report.</summary>
     public static DupScanResult Scan(IReadOnlyList<string> paths, DupScanOptions options, ProgressLog progress, CancellationToken cancellationToken)
     {
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        var rules = ScanRules.Read(options.RulesFile, options.ExtraRules);
         CheckDrives(paths.Select(Letter), options);
         var output = CreateOutput(options);
         var access = new DiskAccess(options.Parallel);
         var zones = new ZoneClassifier(ZoneClassifier.ReadInstallLocations());
-        var index = new IndexBuilder(zones, [output], access, progress).Build(paths, cancellationToken);
+        FileIndex index;
+        try { index = new IndexBuilder(zones, [output], access, progress, rules.Active ? rules : null).Build(paths, cancellationToken); }
+        catch (AggregateException e) when (e.Flatten().InnerExceptions.FirstOrDefault() is ArgumentException bad)
+        { throw new ArgumentException(bad.Message, bad); }
+        if (index.Roots.Count == 0) throw new ArgumentException("Không có nguồn nào sau khi loại trừ.");
         BuildFolders.Mark(index);
-        index.Save(Path.Combine(output, IndexFile));
-        return Analyze(index, output, access, options, progress, cancellationToken);
+        return Analyze(index, output, access, options, progress, cancellationToken, timer, true);
     }
 
     /// <summary>Writes the report again from the last scan in the output folder. Opens only the files whose content is not known yet.</summary>
     public static DupScanResult Report(DupScanOptions options, ProgressLog progress, CancellationToken cancellationToken)
     {
         var output = Path.GetFullPath(options.Output);
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        if (options.SnapshotOnly) options = options with { ReadOn = "", Git = false };
         var path = Path.Combine(output, IndexFile);
         if (!File.Exists(path))
         {
@@ -142,10 +158,10 @@ public static class DupScanner
         var index = FileIndex.Load(path);
         var roots = index.Roots.Select(Letter).ToList();
         CheckDrives(options.ReadOn is { } readOn && !options.Git ? roots.Where(r => readOn.Contains(r, StringComparison.OrdinalIgnoreCase)) : roots, options);
-        new ZoneClassifier(ZoneClassifier.ReadInstallLocations()).Reclassify(index);
+        if (!options.SnapshotOnly) new ZoneClassifier(ZoneClassifier.ReadInstallLocations()).Reclassify(index);
         BuildFolders.Mark(index);
         progress.Write($"Dùng lại chỉ mục quét lúc {index.CreatedUtc.ToLocalTime():dd/MM/yyyy HH:mm}.");
-        return Analyze(index, output, new DiskAccess(options.Parallel, options.ReadOn), options, progress, cancellationToken);
+        return Analyze(index, output, new DiskAccess(options.Parallel, options.ReadOn), options, progress, cancellationToken, timer, false);
     }
 
     /// <summary>Compares two folders by the content of every file: which files one side has and the other lacks. The check to run before removing a copy.</summary>
@@ -184,19 +200,41 @@ public static class DupScanner
     }
 
     private static DupScanResult Analyze(
-        FileIndex index, string output, DiskAccess access, DupScanOptions options, ProgressLog progress, CancellationToken cancellationToken)
+        FileIndex index, string output, DiskAccess access, DupScanOptions options, ProgressLog progress, CancellationToken cancellationToken,
+        System.Diagnostics.Stopwatch timer, bool fresh)
     {
         using var cache = new HashCache(Path.Combine(output, HashFile));
+        var catalogMs = timer.ElapsedMilliseconds;
         var finder = new DuplicateFinder(index, cache, access, progress);
         var duplicates = finder.Find(options.MinFileBytes, options.Verify, cancellationToken);
+        var hashedMs = timer.ElapsedMilliseconds;
         var origins = GeneratedFiles.Classify(index, duplicates);
 
         progress.Write("Tìm các thư mục trùng nhau...");
         var tree = new FolderTree(index);
         var folders = new FolderAnalyzer(index, tree, duplicates, origins);
         var pairs = folders.Analyze(options.MinFolderBytes);
+        var incomplete = index.Errors.Count + finder.Errors.Count + index.SkippedLinks.Count + index.Hits.Count > 0 ||
+            index.Files.Any(f => f.Traits != FileTraits.None);
+        if (incomplete)
+        {
+            var blocked = new HashSet<int>();
+            var paths = index.Hits.Select(h => h.Path).Concat(index.SkippedLinks)
+                .Concat(index.Errors.Concat(finder.Errors).Select(e => e.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var lookup = Enumerable.Range(0, index.Dirs.Count).ToDictionary(index.GetDirPath, StringComparer.OrdinalIgnoreCase);
+            foreach (var p in paths)
+            {
+                for (var path = p; path != null; path = Path.GetDirectoryName(path))
+                    if (lookup.TryGetValue(path, out var id)) { blocked.Add(id); break; }
+            }
+            foreach (var f in index.Files.Where(f => f.Traits != FileTraits.None)) blocked.Add(f.Dir);
+            for (int i = index.Dirs.Count - 1; i >= 0; i--)
+                if (blocked.Contains(i)) blocked.Add(index.Dirs[i].Parent);
+            pairs.RemoveAll(p => blocked.Contains(p.A.Dir) || blocked.Contains(p.B.Dir));
+        }
+        pairs.RemoveAll(p => index.FileRoots.Contains(p.A.Dir) || index.FileRoots.Contains(p.B.Dir));
         var conflicts = new ConflictFinder(index, cache, finder.Scheduler, access).Find(options.MinFileBytes);
-        var git = options.Git ? AnalyzeGit(index, tree, access, progress, cancellationToken) : null;
+        var git = options.Git && index.Hits.Count == 0 ? AnalyzeGit(index, tree, access, progress, cancellationToken) : null;
         foreach (var group in git ?? [])
         {
             foreach (var clone in group.Clones.Where(c => c != group.Keeper && c.IsIndependent))
@@ -210,10 +248,43 @@ public static class DupScanner
         var context = new ReportContext(options.Drives, options.DiskReport);
         var model = ReportBuilder.Build(index, tree, duplicates, origins, pairs, conflicts, git, finder.Errors, options.MinFileBytes, context)
             with { CsvFile = Path.GetFileName(csv) };
+        var analysis = new LocationAnalysis(index, tree, duplicates, origins);
+        var locations = analysis.Defaults(pairs);
+        if (options.Locations.Length != 0)
+        {
+            var lookup = Enumerable.Range(0, index.Dirs.Count).ToDictionary(index.GetDirPath, StringComparer.OrdinalIgnoreCase);
+            var ids = options.Locations.Select(p => lookup.TryGetValue(Path.TrimEndingDirectorySeparator(Path.GetFullPath(p)), out var id)
+                ? id : throw new ArgumentException($"Không tìm thấy trong chỉ mục: {p}")).ToArray();
+            locations.Insert(0, new("Lựa chọn từ dòng lệnh", analysis.Compare(ids)));
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (fresh)
+        {
+            if (index.Errors.Count == 0 && finder.Errors.Count == 0) cache.Compact(index);
+            index.Save(Path.Combine(output, IndexFile));
+        }
+        var elapsed = timer.ElapsedMilliseconds;
+        model = model with
+        {
+            Locations = locations,
+            Incomplete = incomplete || options.SnapshotOnly || options.ReadOn != null,
+            Rules = new
+            {
+                Groups = index.Hits.GroupBy(h => h.Rule).Select(g => new { Rule = g.Key, Count = g.Count(),
+                    Bytes = g.Sum(h => h.Bytes ?? 0), Unknown = g.Count(h => h.Bytes == null),
+                    Matched = g.Count(h => index.IgnoredMatches.Contains(h.File)) }).ToArray(),
+                Items = index.Hits.Take(500).ToArray(), Total = index.Hits.Count,
+            },
+            Performance = new { Fresh = fresh, CatalogMs = catalogMs, HashMs = hashedMs - catalogMs,
+                RunMs = ReferenceEquals(progress, ProgressLog.Silent) ? elapsed : Math.Max(progress.ElapsedMs, elapsed),
+                AnalysisMs = elapsed - hashedMs, TotalMs = elapsed, cache.Loaded, cache.Added, cache.Removed,
+                finder.Scheduler.Reused, finder.Scheduler.Unavailable, options.SnapshotOnly, options.Verify },
+        };
         Directory.CreateDirectory(Path.GetDirectoryName(report)!);
         ReportWriter.WriteHtml(model, report);
         ReportWriter.WriteCsv(index, duplicates, origins, csv);
-        return Summarize(model, report, csv);
+        progress.Write($"Bộ quét kể cả xuất: {timer.ElapsedMilliseconds:N0} ms. Cả phiên: {(ReferenceEquals(progress, ProgressLog.Silent) ? timer.ElapsedMilliseconds : progress.ElapsedMs):N0} ms. Bản ghi băm mới: {cache.Added}, loại: {cache.Removed}.");
+        return Summarize(model, report, csv) with { Session = options.Interactive ? new AnalysisSession(analysis, model) : null };
     }
 
     internal static (string Html, string Csv) ReportFiles(DupScanOptions options, string output)

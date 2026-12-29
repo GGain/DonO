@@ -1,5 +1,7 @@
 # Dọn Ổ — Tìm dữ liệu trùng và gợi ý xoá (DUPES.md)
 
+> Xem [phân tích nhiều vị trí, quy tắc, kế hoạch và hiệu năng](LOCATIONS.md).
+>
 > Thiết kế module tìm trùng `src/DonO.DupScan` và lệnh `dono-cli dupes`.
 > Thư mục build, cache, file do build tạo ra: [BUILD-FOLDERS.md](BUILD-FOLDERS.md). Tình trạng ổ đĩa: [DISK-HEALTH.md](../disks/DISK-HEALTH.md).
 
@@ -117,7 +119,7 @@ dono-cli dupes compare <A> <B> [--save [PATH]] [--out <DIR>]
 
 | Tuỳ chọn | Ý nghĩa |
 |---|---|
-| `[PATH...]` | Chỉ `scan`: ổ hoặc thư mục cần quét, có thể ghi nhiều mục. Không ghi thì quét **mọi ổ cố định** đang sẵn sàng (`DriveType.Fixed`: gồm cả ổ cứng gắn ngoài qua USB, không gồm USB flash, thẻ nhớ, ổ mạng, ổ quang), lần lượt từng ổ như thường. Khi không ghi, ổ đang ở mức nguy hiểm bị bỏ qua kèm một dòng báo, thay vì từ chối cả lần quét; muốn đọc ổ đó vẫn phải ghi rõ ổ và thêm `--read-failing-disks`. Mọi ổ đều nguy hiểm thì lệnh từ chối như §4.3. |
+| `[PATH...]` | Chỉ `scan`: tệp, ổ hoặc thư mục cần quét, có thể ghi nhiều mục. Không ghi thì quét **mọi ổ cố định** đang sẵn sàng (`DriveType.Fixed`: gồm cả ổ cứng gắn ngoài qua USB, không gồm USB flash, thẻ nhớ, ổ mạng, ổ quang), lần lượt từng ổ như thường. Khi không ghi, ổ đang ở mức nguy hiểm bị bỏ qua kèm một dòng báo, thay vì từ chối cả lần quét; muốn đọc ổ đó vẫn phải ghi rõ ổ và thêm `--read-failing-disks`. Mọi ổ đều nguy hiểm thì lệnh từ chối như §4.3. |
 | `--html <PATH>` | Chỗ ghi báo cáo, mặc định `Documents\DonO`. Thư mục thì tên các file kèm thời gian bắt đầu chạy (bảng dưới); file có đuôi thì dùng đúng tên đó, các file đi kèm đặt theo tên đó. Thư mục được tạo trước khi quét, nên đường dẫn sai thì dừng ngay. Cách phân biệt thư mục và file như `disks --html` (DISK-HEALTH.md §8). |
 | `--out <DIR>` | Thư mục chỉ mục và bộ nhớ đệm, mặc định `%LOCALAPPDATA%\DonO\dupes`. Được loại khỏi phạm vi quét. `report` đọc lần quét trong thư mục này. |
 | `--verify` | So toàn bộ nội dung các file nghi trùng. |
@@ -135,7 +137,7 @@ Các file báo cáo (tên khi ghi vào thư mục; `<thời gian>` dạng `2026-
 
 | File | Nội dung |
 |---|---|
-| `trung-lap_<thời gian>.html` | Báo cáo một file, mở được khi không có mạng (CSP `default-src 'none'`). Tab: Tổng quan (kèm cột tình trạng ổ và lối sang tab gợi ý), Gợi ý giữ/bỏ (mọi gợi ý ở §3.1: thư mục giữ, thư mục có thể xoá, lý do, mức đã so, lời nhắc về ổ, nút chép lệnh `dupes compare` khi chưa so toàn bộ; lọc theo ổ, đường dẫn, chỉ gợi ý đã so toàn bộ; địa chỉ `#goi-y` mở thẳng tab này), Thư mục giống hệt, Trùng một phần, File trùng, Thư mục build, Nghi hỏng, Git, File nén đã giải nén, Bỏ qua. Dòng nằm trên ổ có vấn đề có nhãn "Ổ X: nguy hiểm"; nhóm có lời nhắc thì hiện "Chú ý". |
+| `trung-lap_<thời gian>.html` | Báo cáo một file, mở được khi không có mạng (CSP `default-src 'none'`). Tab: So sánh & gộp, Tổng quan (kèm cột tình trạng ổ và lối sang tab gợi ý), Gợi ý giữ/bỏ (mọi gợi ý ở §3.1: thư mục giữ, thư mục có thể xoá, lý do, mức đã so, lời nhắc về ổ, nút chép lệnh `dupes compare` khi chưa so toàn bộ; lọc theo ổ, đường dẫn, chỉ gợi ý đã so toàn bộ; địa chỉ `#goi-y` mở thẳng tab này), Thư mục giống hệt, Trùng một phần, File trùng, Thư mục build, Nghi hỏng, Git, File nén đã giải nén, Bỏ qua. Dòng nằm trên ổ có vấn đề có nhãn "Ổ X: nguy hiểm"; nhóm có lời nhắc thì hiện "Chú ý". |
 | `o-dia_<thời gian>.html` | Báo cáo của lần kiểm tra ổ vừa chạy (như báo cáo của `disks`); báo cáo trùng dẫn tới đây. |
 | `trung-lap_<thời gian>.csv` | Mọi nhóm file trùng, một dòng một bản (UTF-8 có BOM cho Excel). Báo cáo trùng ghi tên file này ở tab File trùng. |
 

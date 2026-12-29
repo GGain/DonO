@@ -158,3 +158,9 @@ Kịch bản chạy bằng tay, trên Windows 10 hoặc 11, với `DonO.exe` b�
 - **Không có `--json`** trong GUI; ai cần dữ liệu máy đọc thì dùng CLI.
 - **Chưa có biểu tượng app, chưa ký số** (REQUIREMENTS D-07, NFR-07).
 - **Chưa thử với trình đọc màn hình** ngoài việc các ô nhập và danh sách có tên cho UI Automation.
+
+## Phân tích trong WebView2
+
+Sau khi quét hoặc xuất lại từ chỉ mục, trang dữ liệu trùng mở phiên phân tích trong WebView2. Chọn **So sánh & gộp** để tìm thư mục, chọn nhiều vị trí, mở từng tổ hợp, chọn đích và xem danh sách dự kiến. Nút **Xuất HTML với nhóm này** lưu tổng hợp nhóm vào báo cáo độc lập. Xem [thuật toán, phạm vi và giới hạn](dupscan/LOCATIONS.md).
+
+WPF chọn nguồn, quy tắc và nơi xuất. ReportView cấp trang HTML từ tài nguyên ứng dụng trong bộ nhớ tại địa chỉ riêng của phiên, không mở máy chủ HTTP. Chỉ trang đó được gửi yêu cầu theo ID qua WebMessageReceived. AnalysisSession nhận browse, compare, contents và plan. WPF hỏi nơi ghi khi xuất. Kết quả trả về theo mã yêu cầu, bỏ kết quả cũ khi thay phiên. Tệp HTML mở lại trực tiếp chỉ hiển thị dữ liệu đã xuất. Để phân tích thêm mà không đọc nguồn, chọn xuất lại báo cáo và bật **Chỉ đọc chỉ mục và mã băm đã lưu**.

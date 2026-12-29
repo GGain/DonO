@@ -68,7 +68,7 @@ internal static class ReportBuilder
             context.DiskReport);
     }
 
-    private static bool IsManaged(FileIndex index, int dir) => (index.Dirs[dir].Zone & ManagedZones) != 0;
+    internal static bool IsManaged(FileIndex index, int dir) => (index.Dirs[dir].Zone & ManagedZones) != 0;
 
     private static int UserCopies(DuplicateClass c, FileOrigin[] origins) => c.Members.Count(m => origins[m] == FileOrigin.User);
 
@@ -210,7 +210,7 @@ internal static class ReportBuilder
     }
 
     /// <summary>Bytes that two volumes have in common; on the diagonal, extra copies inside one volume.</summary>
-    private static long[][] BuildMatrix(FileIndex index, List<DuplicateClass> classes)
+    internal static long[][] BuildMatrix(FileIndex index, List<DuplicateClass> classes)
     {
         var count = index.Volumes.Count;
         var matrix = Enumerable.Range(0, count).Select(_ => new long[count]).ToArray();
@@ -225,16 +225,13 @@ internal static class ReportBuilder
 
             for (var i = 0; i < count; i++)
             {
-                for (var j = 0; j < count; j++)
+                if (copies[i] == 0) continue;
+                matrix[i][i] += c.Size * (copies[i] - 1);
+                for (var j = i + 1; j < count; j++)
                 {
-                    if (i == j)
-                    {
-                        matrix[i][j] += c.Size * Math.Max(0, copies[i] - 1);
-                    }
-                    else if (copies[i] > 0 && copies[j] > 0)
-                    {
-                        matrix[i][j] += c.Size;
-                    }
+                    if (copies[j] == 0) continue;
+                    matrix[i][j] += c.Size;
+                    matrix[j][i] += c.Size;
                 }
             }
         }
@@ -406,7 +403,7 @@ internal static class ReportBuilder
 
     private static ReportFolder BuildFolder(FileIndex index, FolderSide side) => new(
         index.GetDirPath(side.Dir), side.Bytes, side.Files, side.BytesOnlyHere, side.FilesOnlyHere,
-        ToDate(side.NewestWriteUtc), DescribeZone(index.Dirs[side.Dir].Zone), side.GeneratedBytes);
+        ToDate(side.NewestWriteUtc), DescribeZone(index.Dirs[side.Dir].Zone), side.GeneratedBytes, side.Dir);
 
     private static string? DescribeZone(Zone zone)
     {

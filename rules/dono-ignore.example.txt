@@ -1,0 +1,18 @@
+# Mẫu tùy chọn. Chỉ có hiệu lực khi chọn tệp này.
+[exclude-folder]
+node_modules
+.git
+
+[exclude-file]
+*.tmp
+Thumbs.db
+
+[ignore-folder]
+Backup
+SLIDESHOW
+ẢNH ĐỂ BÀN
+202*\Album đã chọn
+
+[ignore-file]
+*.bak
+# regex:^IMG_\d{8}_\d{6}\.jpg$

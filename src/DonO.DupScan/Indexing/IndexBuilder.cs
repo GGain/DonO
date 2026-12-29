@@ -6,12 +6,13 @@ namespace DonO.DupScan.Indexing;
 
 /// <summary>Walks the scan roots and records metadata only. No file is opened and no link is followed.</summary>
 internal sealed class IndexBuilder(
-    ZoneClassifier zones, IReadOnlyCollection<string> excludedPaths, DiskAccess access, ProgressLog progress)
+    ZoneClassifier zones, IReadOnlyCollection<string> excludedPaths, DiskAccess access, ProgressLog progress, ScanRules? rules = null)
 {
     private static readonly HashSet<string> SkippedNames =
         new(StringComparer.OrdinalIgnoreCase) { "System Volume Information" };
 
     private readonly HashSet<string> _excluded = new(excludedPaths, StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<int, string> _ignored = [];
     private readonly FileIndex _index = new();
 
     /// <summary>Replaced by tests to simulate a disk that stops responding.</summary>
@@ -22,10 +23,25 @@ internal sealed class IndexBuilder(
         var queues = new Dictionary<int, DiskQueue>();
         foreach (var root in RemoveNestedRoots(roots))
         {
+            var single = File.Exists(root);
+            if ((single || Directory.Exists(root)) && File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint))
+            {
+                _index.SkippedLinks.Add(root);
+                continue;
+            }
+            if (rules?.Match(root, !single, true) is { } excluded)
+            {
+                _index.Hits.Add(new(root, excluded, null));
+                continue;
+            }
             var volume = GetOrAddVolume(Path.GetPathRoot(root)!);
             var record = _index.Volumes[volume];
             _index.Roots.Add(root);
             _index.Dirs.Add(new DirRecord(-1, volume, root, ZoneOfPath(root)));
+
+            var rootId = _index.Dirs.Count - 1;
+            if (single) _index.FileRoots.Add(rootId);
+            if (rules?.Match(root, !single, false) is { } protect) _ignored[rootId] = protect;
 
             // Partitions on one physical disk share a queue: reading them in parallel only makes a hard disk seek.
             var diskKey = record.DiskNumber >= 0 ? record.DiskNumber : -1 - volume;
@@ -115,7 +131,13 @@ internal sealed class IndexBuilder(
     private void ReadDirectory(int dir, string path, List<DirectoryEntry> entries, List<(int Dir, string Path)> children)
     {
         entries.Clear();
-        var error = ListDirectory(path, entries);
+        var single = _index.FileRoots.Contains(dir);
+        var error = ListDirectory(single ? Path.GetDirectoryName(path)! : path, entries);
+        if (single)
+        {
+            entries.RemoveAll(e => e.IsDirectory || !e.Name.Equals(Path.GetFileName(path), StringComparison.OrdinalIgnoreCase));
+            if (entries.Count != 1) error = 2;
+        }
         if (error != 0)
         {
             access.CheckDisk(path, error, DirectoryReader.DescribeError(error));
@@ -134,12 +156,22 @@ internal sealed class IndexBuilder(
             var parent = _index.Dirs[dir];
             foreach (var entry in entries)
             {
+                var full = single ? path : entry.IsDirectory || rules != null ? prefix + entry.Name : string.Empty;
+                if (rules?.Match(full, entry.IsDirectory, true) is { } skip)
+                {
+                    _index.Hits.Add(new(full, skip, entry.IsDirectory ? null : entry.Size));
+                    continue;
+                }
+                var ignore = _ignored.GetValueOrDefault(dir) ?? rules?.Match(full, entry.IsDirectory, false);
                 if (entry.IsDirectory)
                 {
-                    AddDirectory(dir, parent, prefix + entry.Name, entry, children);
+                    var next = _index.Dirs.Count;
+                    AddDirectory(dir, parent, full, entry, children);
+                    if (_index.Dirs.Count > next && ignore != null) _ignored[next] = ignore;
                 }
                 else
                 {
+                    if (ignore != null) _index.Hits.Add(new(full, ignore, entry.Size, _index.Files.Count));
                     var traits = (entry.IsCloudPlaceholder ? FileTraits.CloudPlaceholder : 0) | (entry.IsLink ? FileTraits.Link : 0);
                     _index.Files.Add(new FileRecord(
                         dir, entry.Name, entry.Size, entry.AllocationSize, entry.LastWriteTimeUtc, entry.FileId, traits));

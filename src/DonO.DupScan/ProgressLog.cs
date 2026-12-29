@@ -17,6 +17,8 @@ public sealed class ProgressLog(TextWriter output, bool interactive, Action<stri
 
     public static ProgressLog Silent { get; } = new(TextWriter.Null, interactive: false);
 
+    internal long ElapsedMs => _clock.ElapsedMilliseconds;
+
     public void Write(string message)
     {
         lock (_lock)

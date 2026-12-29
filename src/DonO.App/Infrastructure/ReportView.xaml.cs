@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using DonO.App.Pages;
+using DonO.DupScan;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -24,6 +28,50 @@ public partial class ReportView : UserControl
 
     private static Task<CoreWebView2Environment>? environment;
     private bool _ready;
+    private AnalysisSession? _session;
+    private string? _address;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    private async void OnMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs args)
+    {
+        var session = _session;
+        if (session == null || _address == null || args.Source.Split('#')[0] != _address) return;
+        var json = args.WebMessageAsJson;
+        if (json.Length > 8192) return;
+        int request = 0;
+        string response;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var msg = doc.RootElement;
+            request = msg.GetProperty("request").GetInt32();
+            if (msg.GetProperty("action").GetString() == "export")
+            {
+                var ids = msg.GetProperty("ids").Deserialize<int[]>() ?? [];
+                var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "HTML|*.html", FileName = "so-sanh.html" };
+                if (dialog.ShowDialog() == true)
+                {
+                    var file = dialog.FileName;
+                    await Task.Run(() => session.Export(file, ids));
+                    response = "true";
+                }
+                else response = "false";
+            }
+            else
+            {
+                await _gate.WaitAsync();
+                try { response = await Task.Run(() => session.QueryJson(json)); }
+                finally { _gate.Release(); }
+            }
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or JsonException or InvalidOperationException
+            or KeyNotFoundException or UnauthorizedAccessException or FormatException)
+        {
+            response = JsonSerializer.Serialize(new { error = ex.Message });
+        }
+        if (session == _session && Browser.CoreWebView2 is { } core && core.Source.Split('#')[0] == _address)
+            core.PostWebMessageAsJson(JsonSerializer.Serialize(new { request, result = JsonSerializer.Deserialize<JsonElement>(response) }));
+    }
 
     public ReportView() => InitializeComponent();
 
@@ -43,6 +91,8 @@ public partial class ReportView : UserControl
 
     private async Task ShowAsync()
     {
+        _session = null;
+        _address = null;
         var path = ReportPath;
         if (path is null || !File.Exists(path))
         {
@@ -67,7 +117,13 @@ public partial class ReportView : UserControl
 
         Missing.Visibility = Visibility.Collapsed;
         Browser.Visibility = Visibility.Visible;
-        Browser.CoreWebView2.Navigate(new Uri(path).AbsoluteUri + (Tab is { Length: > 0 } tab ? "#" + Uri.EscapeDataString(tab) : string.Empty));
+        if (path != ReportPath) return;
+        if (DataContext is DupesPage { Analysis: { } active })
+        {
+            _session = active;
+            _address = $"https://report.dono.invalid/{Guid.NewGuid():N}/index.html";
+        }
+        Browser.CoreWebView2.Navigate((_address ?? new Uri(path).AbsoluteUri) + (Tab is { Length: > 0 } tab ? "#" + Uri.EscapeDataString(tab) : string.Empty));
     }
 
     private async Task EnsureReadyAsync()
@@ -85,8 +141,29 @@ public partial class ReportView : UserControl
         core.Settings.AreDefaultContextMenusEnabled = true;
         core.Settings.IsStatusBarEnabled = false;
         core.Settings.AreDevToolsEnabled = false;
+        core.WebMessageReceived += OnMessage;
+        core.AddWebResourceRequestedFilter("https://report.dono.invalid/*", CoreWebView2WebResourceContext.Document);
+        core.WebResourceRequested += (_, e) =>
+        {
+            if (_session == null || e.Request.Uri.Split('#')[0] != _address) return;
+            var stream = new MemoryStream(Encoding.UTF8.GetBytes(_session.Html()));
+            e.Response = core.Environment.CreateWebResourceResponse(stream, 200, "OK",
+                "Content-Type: text/html; charset=UTF-8\r\nCache-Control: no-store");
+        };
         core.NavigationStarting += (_, e) =>
         {
+            if (_address != null && e.Uri.Split('#')[0] == _address) return;
+            if (_address != null && Uri.TryCreate(e.Uri, UriKind.Absolute, out var link) && link.Host == "report.dono.invalid")
+            {
+                e.Cancel = true;
+                if (ReportPath is { } path && _session?.DiskReport is { } disk &&
+                    new Uri(new Uri(_address), disk) == link && Path.GetFileName(disk) == disk)
+                {
+                    var file = Path.Combine(Path.GetDirectoryName(path)!, Uri.UnescapeDataString(disk));
+                    if (File.Exists(file)) Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
+                }
+                return;
+            }
             if (!IsLocalFile(e.Uri))
             {
                 e.Cancel = true;

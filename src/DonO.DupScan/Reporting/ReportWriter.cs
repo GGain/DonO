@@ -22,12 +22,15 @@ internal static class ReportWriter
     };
 
     /// <summary>Writes one self-contained HTML file: no network access, no other files needed.</summary>
-    public static void WriteHtml(ReportModel model, string path)
+    public static void WriteHtml(ReportModel model, string path) =>
+        File.WriteAllText(path, Render(model), new UTF8Encoding(false));
+
+    public static string Render(ReportModel model)
     {
         using var stream = typeof(ReportWriter).Assembly.GetManifestResourceStream("DonO.DupScan.report.html")!;
         using var reader = new StreamReader(stream, Encoding.UTF8);
         var json = JsonSerializer.Serialize(model, JsonOptions).Replace("<", "\\u003c", StringComparison.Ordinal);
-        File.WriteAllText(path, reader.ReadToEnd().Replace(DataPlaceholder, json, StringComparison.Ordinal), new UTF8Encoding(false));
+        return reader.ReadToEnd().Replace(DataPlaceholder, json, StringComparison.Ordinal);
     }
 
     /// <summary>Every group of duplicate files, one row per copy. The HTML report only lists the largest groups.</summary>

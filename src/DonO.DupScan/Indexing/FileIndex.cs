@@ -57,7 +57,7 @@ public readonly record struct ScanError(string Path, string Message);
 /// <summary>Metadata of every scanned file. Saved to disk so that later runs can skip the directory walk.</summary>
 internal sealed class FileIndex
 {
-    private const int FormatVersion = 1;
+    private const int FormatVersion = 2;
 
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
     public List<string> Roots { get; } = [];
@@ -66,6 +66,9 @@ internal sealed class FileIndex
     public List<FileRecord> Files { get; } = [];
     public List<RepoRecord> Repos { get; } = [];
     public List<ScanError> Errors { get; } = [];
+    public HashSet<int> FileRoots { get; } = [];
+    public HashSet<int> IgnoredMatches { get; } = [];
+    public List<RuleHit> Hits { get; } = [];
     public List<string> SkippedLinks { get; } = [];
 
     public string GetDirPath(int dir)
@@ -93,6 +96,7 @@ internal sealed class FileIndex
     public string GetFilePath(int file)
     {
         var directory = GetDirPath(Files[file].Dir);
+        if (FileRoots.Contains(Files[file].Dir)) return directory;
         return directory.EndsWith('\\') ? directory + Files[file].Name : directory + '\\' + Files[file].Name;
     }
 
@@ -151,6 +155,8 @@ internal sealed class FileIndex
                 w.Write(e.Path);
                 w.Write(e.Message);
             });
+            WriteAll(writer, FileRoots.ToList(), static (w, id) => w.Write(id));
+            WriteAll(writer, Hits, static (w, h) => { w.Write(h.Path); w.Write(h.Rule); w.Write(h.Bytes ?? -1); w.Write(h.File); });
             WriteAll(writer, SkippedLinks, static (w, s) => w.Write(s));
         }
 
@@ -160,7 +166,8 @@ internal sealed class FileIndex
     public static FileIndex Load(string path)
     {
         using var reader = new BinaryReader(new BufferedStream(File.OpenRead(path), 1 << 20), Encoding.UTF8);
-        if (reader.ReadInt32() != FormatVersion)
+        var version = reader.ReadInt32();
+        if (version is not (1 or FormatVersion))
         {
             throw new InvalidDataException($"Chỉ mục {path} thuộc phiên bản khác. Hãy quét lại.");
         }
@@ -174,6 +181,13 @@ internal sealed class FileIndex
             r.ReadInt32(), r.ReadString(), r.ReadInt64(), r.ReadInt64(), r.ReadInt64(), r.ReadInt64(), (FileTraits)r.ReadByte()));
         ReadAll(reader, index.Repos, static r => new RepoRecord(r.ReadInt32(), (RepoKind)r.ReadByte()));
         ReadAll(reader, index.Errors, static r => new ScanError(r.ReadString(), r.ReadString()));
+        if (version >= 2)
+        {
+            var ids = new List<int>();
+            ReadAll(reader, ids, static r => r.ReadInt32());
+            index.FileRoots.UnionWith(ids);
+            ReadAll(reader, index.Hits, static r => new RuleHit(r.ReadString(), r.ReadString(), r.ReadInt64() is >= 0 and var size ? size : null, r.ReadInt32()));
+        }
         ReadAll(reader, index.SkippedLinks, static r => r.ReadString());
         return index;
     }

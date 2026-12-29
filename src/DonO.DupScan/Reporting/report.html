@@ -69,6 +69,12 @@ input[type=search] { width: min(360px, 100%); }
 code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; overflow-wrap: anywhere; }
 details summary { cursor: pointer; color: var(--accent-ink); font-size: 13px; }
 @media (max-width: 640px) { main, header { padding-left: 14px; padding-right: 14px; } .row { grid-template-columns: minmax(0, 1fr) auto; } .row > :first-child { grid-column: 1 / -1; } .facts { grid-column: 1 / -1; } }
+.analysis button,.analysis select,.analysis input {padding:7px 11px;border:1px solid var(--line);border-radius:6px;font:inherit;color:var(--accent-ink);background:var(--surface);margin:5px 6px 9px 0;max-width:100%;cursor:pointer}
+.analysis button:hover{background:var(--hover)}
+.analysis .parts {display:flex;min-width:100px;height:12px;border-radius:5px;overflow:hidden}
+.analysis .card h2 {margin-top:0}
+.analysis .card>div {max-height:265px;overflow:auto}
+.analysis .tiles {margin:16px 0}
 </style>
 </head>
 <body>
@@ -167,7 +173,9 @@ function listView({ items, text, render, drives, extraFilters = [], empty }) {
 
 function folderRow(f, role) {
   return el('div', { className: 'row' },
-    role, el('span', { className: 'path' }, f.path), copyButton(f.path, 'Chép đường dẫn'),
+    role, el('span', { className: 'path' }, f.path, live && f.id>=0 && button('＋ So sánh',()=>{
+      selected.set(f.id,f.path);location.hash='so-sanh';refreshSelection();
+    })), copyButton(f.path, 'Chép đường dẫn'),
     el('div', { className: 'facts' },
       `${bytes(f.bytes)}, ${count(f.files)} file, sửa gần nhất ${day(f.newest)}`,
       f.filesOnlyHere > 0 ? `. ${floorPercent(covered(f))} đã có ở bên kia; chỉ có ở đây: ${count(f.filesOnlyHere)} file (${bytes(f.bytesOnlyHere)})` : '',
@@ -199,6 +207,7 @@ function renderOverview() {
     el('div', { className: 'tiles' },
       tile(bytes(t.wastedBytes), 'bản sao thừa, nếu mỗi file chỉ giữ một bản'),
       tile(bytes(t.bytes), `đã quét, ${count(t.files)} file`),
+      tile((100*t.wastedBytes/Math.max(t.bytes,1)).toLocaleString('vi-VN',{maximumFractionDigits:2})+'%', 'tỷ lệ dung lượng dư'),
       tile(count(data.folderGroups.length), 'nhóm thư mục giống hệt nhau'),
       tile(count(multi.length), 'dự án git có nhiều bản trên máy'),
       tile(bytes(t.regenerableBytes), 'trong thư mục build và cache, build lại là có')),
@@ -221,18 +230,28 @@ function renderOverview() {
         : `Đã so toàn bộ nội dung ${bytes(t.verifiedBytes)}. Phần còn lại mới so kích thước cùng ba đoạn đầu, giữa, cuối file; file dưới ${bytes(data.minHashSize)} chỉ so tên và kích thước. Hãy so toàn bộ trước khi xoá.`)),
     el('h2', {}, 'Từng ổ'),
     el('p', { className: 'muted' }, 'Cột "Có bản sao" là dung lượng các file trên ổ này còn ít nhất một bản ở chỗ khác.'));
-  const rows = data.volumes.map(v => el('tr', {},
+  const p=data.performance;
+  if(p){
+    root.prepend(el('div',{className:'card'},el('b',{},(p.fresh?'Quét mới':p.snapshotOnly?'Chỉ mục ngoại tuyến':'Đọc lại chỉ mục')+' · '+count(p.runMs)+' ms trước khi xuất'),
+      el('div',{className:'muted'},'Chuẩn bị và kiểm tra ổ '+count(p.runMs-p.totalMs)+' ms   /   Danh mục '+count(p.catalogMs)+' ms   /   Băm và tra cache '+count(p.hashMs)+' ms   /   Phân tích và lưu chỉ mục '+count(p.analysisMs)+' ms'),
+      el('div',{},'Bản ghi băm: '+count(p.loaded)+' đã nạp · '+count(p.reused)+' lượt dùng lại · '+count(p.added)+' mới · '+count(p.removed)+' loại khỏi cache · '+count(p.unavailable)+' thiếu khi đọc chỉ mục'),
+      el('small',{},'Bộ quét '+count(p.totalMs)+' ms, chưa tính chuẩn bị và xuất HTML/CSV. '),
+      el('a',{href:'#so-sanh'},'Xem các nhóm và dự tính dung lượng cần chép')));
+    if(data.incomplete)root.prepend(el('p',{className:'note'},'Có mục bị bỏ qua, không đọc được hoặc kết quả từ chỉ mục. Xem tab Bỏ qua trước khi dọn.'));
+  }
+  const rows = data.volumes.map((v,i) => el('tr', {},
     el('td', {}, el('b', {}, drive(v.root))),
     el('td', {}, v.disk >= 0 ? `${v.isHardDisk ? 'HDD' : 'SSD'} số ${v.disk}` : 'không rõ'),
     data.drivesChecked && el('td', { title: v.health ? [v.health.disk, v.health.summary].filter(Boolean).join(': ') : '' }, healthBadge(v.health)),
     el('td', { className: 'num' }, bytes(v.scannedBytes)),
     el('td', { className: 'num' }, bytes(v.duplicatedBytes)),
+    el('td', { className: 'num' }, bytes(data.volumeMatrix[i][i])),
     el('td', {}, el('div', { className: 'meter', title: `${percent(v.duplicatedBytes, v.scannedBytes)} dữ liệu trên ổ có bản sao` },
       el('i', { style: `width:${100 * v.duplicatedBytes / Math.max(1, v.scannedBytes)}%` }))),
     el('td', { className: 'num' }, percent(v.duplicatedBytes, v.scannedBytes)),
     el('td', { className: 'num' }, `${bytes(v.freeBytes)} / ${bytes(v.totalBytes)}`),
     el('td', { className: 'num' }, bytes(v.recycleBinBytes))));
-  root.append(table(['Ổ', 'Ổ vật lý', ...(data.drivesChecked ? ['Tình trạng ổ'] : []), '#Đã quét', '#Có bản sao', '', '#Tỉ lệ', '#Còn trống', '#Thùng rác'], rows));
+  root.append(table(['Ổ', 'Ổ vật lý', ...(data.drivesChecked ? ['Tình trạng ổ'] : []), '#Đã quét', '#Có bản sao', '#Dư nội bộ', '', '#Có bản sao (%)', '#Còn trống', '#Thùng rác'], rows));
   if (data.drivesChecked) {
     root.append(el('p', { className: 'muted' }, 'Tình trạng ổ lấy từ SMART và nhật ký Windows lúc quét, không đọc dữ liệu trên ổ. ', diskLink('Xem báo cáo ổ đĩa đầy đủ')));
   }
@@ -466,7 +485,11 @@ function renderConflicts() {
 }
 
 function renderSkipped() {
+  const rules=data.rules;
   return el('section', {},
+    rules?.total ? el('div',{},el('h2',{},'Quy tắc · '+count(rules.total)+' mục'),
+      table(['Quy tắc','#Mục','#Đã đo','#Chưa đo','#Có bản sao'],rules.groups.map(g=>el('tr',{},el('td',{},g.rule),cell(count(g.count)),cell(bytes(g.bytes)),cell(count(g.unknown)),cell(count(g.matched))))),
+      el('details',{},el('summary',{},'Xem tối đa 500 mục'),rules.items.map(h=>el('p',{className:'path'},h.rule+' · '+h.path)))) : null,
     el('p', {}, `Có ${count(data.cloudFiles)} file chỉ nằm trên mạng (OneDrive…) không được mở, để khỏi tải về.`),
     el('h2', {}, `Không đọc được (${count(data.errors.length)})`),
     data.errors.length ? table(['Đường dẫn', 'Lý do'], data.errors.slice(0, 500).map(e => el('tr', {}, el('td', { className: 'path' }, e.path), el('td', {}, e.message)))) : el('p', { className: 'muted' }, 'Không có.'),
@@ -474,8 +497,133 @@ function renderSkipped() {
     data.skippedLinks.length ? table(['Đường dẫn'], data.skippedLinks.slice(0, 500).map(p => el('tr', {}, el('td', { className: 'path' }, p)))) : el('p', { className: 'muted' }, 'Không có.'));
 }
 
+// Only the embedded, application-supplied document can request an index operation.
+const live = location.origin === 'https://report.dono.invalid' && window.chrome?.webview;
+let request = 0;
+const callbacks = new Map();
+if (live) live.addEventListener('message', e => {
+  const fn=callbacks.get(e.data.request);
+  callbacks.delete(e.data.request);
+  if (fn) fn(e.data.result);
+});
+function ask(action, props, fn) {
+  callbacks.set(++request,fn);
+  live.postMessage({request,action,...props});
+}
+const button=(text,onclick)=>el('button',{type:'button',onclick},text);
+const cell=(value)=>el('td',{className:'num'},value);
+const selected=new Map();
+let refreshSelection=()=>{};
+function renderLocations(){
+  const root=el('section',{className:'analysis'});
+  const output=el('div',{}), menu=el('select',{'aria-label':'Nhóm phân tích'});
+  const groups=data.locations;
+  const status=el('p',{className:'muted'});
+  const picker=el('div',{className:'card'}), picked=el('div',{}), list=el('div',{});
+  const refresh=()=>picked.replaceChildren(...Array.from(selected,([id,path])=>button('× '+path,()=>{selected.delete(id);refresh()})));
+  function display(g){
+    if(g.error){status.textContent=g.error;return}
+    const rows=g.locations;
+    const ids=rows.map(l=>l.id);
+    const total=g.unique+g.within+g.across;
+    const matrix=el('div',{}), plan=el('div',{}), mode=el('select',{'aria-label':'Kiểu ma trận'},
+      ['Dung lượng chung','Tỷ lệ nguồn có ở đích','Số nội dung chung'].map(t=>el('option',{},t)));
+    const target=el('select',{'aria-label':'Đích dự kiến'},rows.map((v,i)=>el('option',{value:i},(i+1)+' · '+v.path)));
+    function preview(){
+      const t=rows[+target.value];
+      const details=el('div',{});
+      const page=offset=>{
+        details.textContent='Đang tính…';
+        ask('plan',{ids,target:t.id,offset},p=>{
+          if(p.error){details.textContent=p.error;return}
+          details.replaceChildren(el('p',{},count(p.count)+' tệp dự kiến · '+count(p.collisions)+' đường dẫn trùng tên. Giữ cả hai bản khi nội dung khác nhau.'),
+            table(['Nguồn','Đường dẫn tương đối','#Cỡ','Ghi chú'],p.items.map(f=>el('tr',{},el('td',{className:'path'},f.source),
+              el('td',{className:'path'},f.relative),cell(bytes(f.size)),el('td',{},f.collision?'Cần đổi tên':'')))));
+          if(offset)details.append(button('Trang trước',()=>page(offset-100)));
+          if(offset+100<p.count)details.append(button('Trang sau',()=>page(offset+100)));
+        })
+      };
+      plan.replaceChildren(el('div',{className:'tiles'},tile(bytes(t.needed),'cần chép thêm · '+count(t.missing)+' nội dung'),
+        tile(bytes(t.bytes+t.needed),'tại đích sau khi chép, giữ bản dư nội bộ'),
+        tile(bytes(total-t.bytes-t.needed),'dư ở các nguồn sau khi gộp')),
+        el('p',{className:'muted'},'Dự tính theo nội dung. Kiểm tra tên, chỗ trống, tình trạng ổ và xác minh lại trước khi dọn. Không có thao tác ghi hay xoá.'));
+      if(live && ids.every(i=>i>=0))plan.append(button('Xem danh sách cần chép',()=>page(0)),details);
+    }
+    function draw(){
+      const kind=mode.selectedIndex;
+      matrix.replaceChildren(table(['Nguồn ↓ / Đích →',...rows.map((_,i)=>'#'+(i+1))],
+        rows.map((l,i)=>el('tr',{},el('td',{},String(i+1)),rows.map((r,j)=>{
+          const v=g.common[i][j], fraction=l.unique?v/l.unique:0;
+          const text=i===j?(kind===1?'—':kind===2?count(g.counts[i][j]):bytes(v)):kind===1?floorPercent(fraction):kind===2?count(g.counts[i][j]):bytes(v);
+          return el('td',{className:'num',title:l.path+' → '+r.path,style:'background:'+(i===j?'#e5a1212b':'rgba(var(--heat),'+(fraction*.36)+')')},text)
+        })))));
+    }
+    const files=el('div',{});
+    function contents(members,offset=0){
+      files.textContent='Đang đọc chỉ mục…';
+      ask('contents',{ids,members,offset},items=>{
+        if(items.error){files.textContent=items.error;return}
+        files.replaceChildren(el('h2',{},'Các bản trong vị trí '+members.map(i=>i+1).join(' + ')),
+          table(['Tệp','#Dung lượng'],items.slice(0,100).map(f=>el('tr',{},el('td',{className:'path'},f.path),cell(bytes(f.size))))));
+        if(offset)files.append(button('Trang trước',()=>contents(members,offset-100)));
+        if(items.length>100)files.append(button('Trang sau',()=>contents(members,offset+100)));
+        files.scrollIntoView({block:'nearest'});
+      });
+    }
+    mode.onchange=draw;target.onchange=preview;draw();preview();
+    output.replaceChildren(el('div',{className:'tiles'},tile(bytes(total),'được phân tích'),tile(bytes(g.unique),'giữ một bản mỗi nội dung'),
+      tile(bytes(g.within),'dư nội bộ'),tile(bytes(g.across),'dư giữa các vị trí')),
+      el('p',{className:'muted'},'Mỗi nội dung được tính một lần ở mỗi vị trí trước khi so sánh. Số liệu từng nhóm có thể chồng lấn, không cộng các nhóm.'),
+      el('p',{},'Có bản khác ngoài lựa chọn: '+bytes(g.outside)+' · Bỏ qua '+count(g.skipped)+' tệp hoặc liên kết.'),
+      (g.unverified||data.incomplete||data.conflicts.length||!data.performance.verify||data.minHashSize>1) ?
+        el('p',{className:'note'},'Chỉ ước tính. Có giới hạn quét, mục bảo vệ, xung đột hoặc nội dung chưa kiểm chứng. Không dùng để quyết định xoá cả thư mục.') : "",
+      table(['Vị trí','#Tổng','#Chỉ ở đây','#Có nơi khác','#Dư nội bộ','Phân bố'],rows.map((l,i)=>el('tr',{},
+        el('td',{className:'path'},(i+1)+' · '+l.path),cell(bytes(l.bytes)),cell(bytes(l.unique-l.shared)),cell(bytes(l.shared)),cell(bytes(l.internal)),
+        el('td',{},el('div',{className:'parts'},[l.unique-l.shared,l.shared,l.internal].map((v,j)=>el('span',{title:bytes(v),style:'width:'+100*v/Math.max(l.bytes,1)+'%;background:'+['#299572','#438bd0','#dfa235'][j]}))))))),
+      el('p',{className:'muted'},'Xanh lá · chỉ ở đây     /     Xanh dương · có nơi khác     /     Vàng · dư nội bộ'),
+      el('h2',{},'So sánh từng cặp'),mode,el('p',{},'Đọc từ hàng sang cột. Ô vàng là phần dư trong chính vị trí đó.'),matrix,
+      el('h2',{},'Phân bố nội dung'),el('p',{className:'muted'},'Mỗi hàng là một tổ hợp vị trí trong lựa chọn. Hiện '+g.sets.length+' / '+g.setCount+' tổ hợp lớn nhất.'),
+      table(['Vị trí cùng chứa','#Số nội dung','#Dung lượng'],g.sets.map(s=>el('tr',{},el('td',{},s.members.map(i=>i+1).join(' + '),live && ids.every(i=>i>=0) && button('Xem tệp',()=>contents(s.members))),cell(count(s.contents)),cell(bytes(s.bytes))))),files,
+      el('h2',{},'Nếu gộp về một nơi'),target,plan);
+    if(live && ids.every(i=>i>=0)){
+      output.prepend(button('Đưa nhóm vào lựa chọn',()=>{selected.clear();rows.forEach(l=>selected.set(l.id,l.path));refresh();picker.scrollIntoView()}));
+      output.append(button('Xuất HTML với nhóm này',()=>ask('export',{ids},v=>status.textContent=v.error||(v?'Đã lưu báo cáo.':'Đã huỷ xuất.'))));
+    }
+  }
+  if(live){
+    const query=el('input',{type:'search',placeholder:'Tên thư mục',maxLength:256});
+    refreshSelection=refresh;refresh();
+    let sequence=0;
+    function browse(parent=-1,search='',offset=0){
+      const current=++sequence;
+      ask('browse',{parent,search,offset},items=>{
+        if(current!==sequence)return;
+        if(items.error){status.textContent=items.error;return}
+        list.replaceChildren(...items.slice(0,100).map(f=>el('div',{},
+          button('+ Chọn',()=>{selected.set(f.id,f.path);refresh()}),!f.file&&button('Mở',()=>browse(f.id)),f.path+' · '+bytes(f.bytes))));
+        if(offset)list.append(button('Trước',()=>browse(parent,search,offset-100)));
+        if(items.length>100)list.append(button('Tiếp',()=>browse(parent,search,offset+100)));
+      });
+    }
+    picker.append(el('h2',{},'Chọn vị trí trong chỉ mục'),button('Nguồn quét',()=>browse()),query,button('Tìm',()=>browse(-1,query.value)),list,picked,
+      button('So sánh lựa chọn',()=>{status.textContent='Đang tính…';const start=performance.now();ask('compare',{ids:[...selected.keys()]},g=>{
+        status.textContent='Phân tích và truyền dữ liệu trong '+Math.round(performance.now()-start)+' ms';display(g)})}),
+      button('Bỏ chọn',()=>{selected.clear();refresh()}));
+    root.append(picker);browse();
+  }
+  groups.forEach((g,i)=>menu.append(el('option',{value:i},g.name+' · '+g.summary.locations.length+' vị trí')));
+  menu.onchange=()=>display(groups[+menu.value].summary);
+  root.append(el('h2',{},'Nhóm đã phân tích'),menu,status,output);
+  if(groups.length){
+    if(groups.length>1 && groups[0].summary.locations.length===1)menu.selectedIndex=1;
+    display(groups[menu.selectedIndex].summary);
+  }
+  else status.textContent='Mở chỉ mục trong Dọn Ổ để chọn nhóm nhỏ hơn.';
+  return root;
+}
 const tabs = [
   ['tong-quan', 'Tổng quan', renderOverview],
+  ['so-sanh', 'So sánh & gộp', renderLocations],
   ['goi-y', `Gợi ý giữ/bỏ (${count(data.suggestions.length)})`, renderSuggestions],
   ['thu-muc', `Thư mục giống hệt (${count(data.folderGroups.length)})`, renderIdentical],
   ['mot-phan', `Trùng một phần (${count(data.folderPairs.length)})`, renderPartial],

@@ -8,6 +8,8 @@ namespace DonO.DupScan.Hashing;
 internal sealed class HashScheduler(FileIndex index, HashCache cache, DiskAccess access, ProgressLog progress)
 {
     /// <summary>Files that could not be read. They are never reported as duplicates.</summary>
+    public int Unavailable { get; private set; }
+    public int Reused { get; private set; }
     public List<ScanError> Errors { get; } = [];
 
     public HashKey KeyOf(int file, HashKind kind)
@@ -21,7 +23,13 @@ internal sealed class HashScheduler(FileIndex index, HashCache cache, DiskAccess
 
     public void Run(IReadOnlyCollection<int> files, HashKind kind, CancellationToken cancellationToken)
     {
-        var missing = files.Where(f => MayRead(f) && !cache.TryGet(KeyOf(f, kind), out _)).ToList();
+        var missing = new List<int>();
+        foreach (var f in files)
+        {
+            if (cache.TryGet(KeyOf(f, kind), out _)) Reused++;
+            else if (MayRead(f)) missing.Add(f);
+            else Unavailable++;
+        }
         if (missing.Count == 0)
         {
             return;

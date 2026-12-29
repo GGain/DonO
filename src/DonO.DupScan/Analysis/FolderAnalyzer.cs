@@ -41,7 +41,7 @@ internal sealed record FolderPair(FolderSide A, FolderSide B, FolderRelation Rel
     /// <summary>Larger shares of unread content say nothing: cameras write files of equal name and size into every folder.</summary>
     private const double MaxNamedShare = 0.05;
 
-    public long SharedBytes => Math.Min(A.BytesElsewhere, B.BytesElsewhere);
+    public long SharedBytes { get; init; }
 
     public bool IsMostlyUnread => Evidence.NamedBytes > MaxNamedShare * SharedBytes;
 }
@@ -102,7 +102,13 @@ internal sealed class FolderAnalyzer(FileIndex index, FolderTree tree, Duplicate
             (_, 0) => FolderRelation.BInsideA,
             _ => FolderRelation.Partial,
         };
-        return new FolderPair(sideA, sideB, relation, evidenceA.NamedBytes > evidenceB.NamedBytes ? evidenceA : evidenceB);
+        classesInA.IntersectWith(classesInB);
+        var evidence = evidenceA.NamedBytes > evidenceB.NamedBytes ? evidenceA : evidenceB;
+        var named = classesInA.Where(c => duplicates.Classes[c].Confidence == Confidence.NameAndSize).Sum(c => duplicates.Classes[c].Size);
+        return new FolderPair(sideA, sideB, relation, evidence with { NamedBytes = named })
+        {
+            SharedBytes = classesInA.Sum(c => duplicates.Classes[c].Size),
+        };
     }
 
     private Dictionary<(int A, int B), List<(int A, int B)>> CollectVotes()
@@ -195,9 +201,7 @@ internal sealed class FolderAnalyzer(FileIndex index, FolderTree tree, Duplicate
     }
 
     private long SharedBytes(List<(int A, int B)> votes) =>
-        Math.Min(
-            votes.Select(v => v.A).Distinct().Sum(f => index.Files[f].Size),
-            votes.Select(v => v.B).Distinct().Sum(f => index.Files[f].Size));
+        votes.Select(v => duplicates.ClassOf[v.A]).Distinct().Sum(c => duplicates.Classes[c].Size);
 
     private bool Covers(FolderPair pair, int a, int b) =>
         (index.IsSameOrBelow(a, pair.A.Dir) && index.IsSameOrBelow(b, pair.B.Dir))

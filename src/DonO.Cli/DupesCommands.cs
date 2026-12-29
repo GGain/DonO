@@ -41,6 +41,10 @@ internal class DupesSettings : CommandSettings
 
 internal class DupesAnalysisSettings : DupesSettings
 {
+    [CommandOption("--location <PATH>")]
+    [Description("Đưa vị trí đã lập chỉ mục vào nhóm so sánh. Có thể lặp lại.")]
+    public string[] Locations { get; init; } = [];
+
     [CommandOption("--min-size <SIZE>")]
     [Description("File từ cỡ này trở lên mới được so nội dung. File nhỏ hơn chỉ so tên và kích thước")]
     [DefaultValue("1MB")]
@@ -88,18 +92,34 @@ internal class DupesAnalysisSettings : DupesSettings
 
 internal sealed class DupesScanSettings : DupesAnalysisSettings
 {
+    [CommandOption("--rules <FILE>")]
+    [Description("Quy tắc exclude/ignore dạng văn bản")]
+    public string? Rules { get; init; }
+    [CommandOption("--exclude-folder <PATTERN>")]
+    public string[] ExcludeFolders { get; init; } = [];
+    [CommandOption("--exclude-file <PATTERN>")]
+    public string[] ExcludeFiles { get; init; } = [];
+    [CommandOption("--ignore-folder <PATTERN>")]
+    public string[] IgnoreFolders { get; init; } = [];
+    [CommandOption("--ignore-file <PATTERN>")]
+    public string[] IgnoreFiles { get; init; } = [];
+
     [CommandArgument(0, "[PATH]")]
-    [Description("Ổ hoặc thư mục cần quét, có thể ghi nhiều mục. Không ghi thì quét mọi ổ cố định trong máy, bỏ qua ổ đang ở mức nguy hiểm")]
+    [Description("Ổ, thư mục hoặc tệp cần quét, có thể ghi nhiều mục. Không ghi thì quét mọi ổ cố định trong máy, bỏ qua ổ đang ở mức nguy hiểm")]
     public string[] Paths { get; init; } = [];
 
     public override ValidationResult Validate() =>
-        Paths.FirstOrDefault(p => !Directory.Exists(p)) is { } missing
+        Paths.FirstOrDefault(p => !Directory.Exists(p) && !File.Exists(p)) is { } missing
             ? ValidationResult.Error($"Không tìm thấy: {missing}")
             : base.Validate();
 }
 
 internal sealed class DupesReportSettings : DupesAnalysisSettings
 {
+    [CommandOption("--snapshot")]
+    [Description("Chỉ dùng chỉ mục và mã băm đã lưu, không đọc lại tệp nguồn")]
+    public bool Snapshot { get; init; }
+
     [CommandOption("--read-on <DRIVES>")]
     [Description("Chỉ mở file trên các ổ này, ví dụ DE. Ổ khác dùng kết quả đã lưu. Dùng khi có ổ đang lỗi, phải kèm --no-git")]
     public string? ReadOn { get; init; }
@@ -173,7 +193,7 @@ internal static class DupesCommands
     public static (IReadOnlyDictionary<char, DriveHealth> Drives, bool Written) CheckDisks(
         DupesSettings settings, DiskSelection disks, string? diskReport, ProgressLog progress)
     {
-        if (settings.NoDiskCheck)
+        if (settings.NoDiskCheck || settings is DupesReportSettings { Snapshot: true })
         {
             return (new Dictionary<char, DriveHealth>(), false);
         }
@@ -369,8 +389,10 @@ internal abstract class DupesAnalysisCommand<TSettings> : Command<TSettings>
             Output = output,
             Report = target.Main(DupesCommands.ReportKind, ".html"),
             MinFileBytes = settings.MinSizeBytes,
+            Locations = settings.Locations,
             MinFolderBytes = settings.MinFolderBytes,
             Verify = settings.Verify,
+            SnapshotOnly = settings is DupesReportSettings { Snapshot: true },
             Git = !settings.NoGit,
             Parallel = settings.Parallel,
             Drives = drives,
@@ -381,6 +403,11 @@ internal abstract class DupesAnalysisCommand<TSettings> : Command<TSettings>
         try
         {
             result = Run(settings, options, progress, cancellationToken);
+        }
+        catch (ArgumentException e)
+        {
+            AnsiConsole.MarkupLine($"[red]{Markup.Escape(e.Message)}[/]");
+            return DupesCommands.Error;
         }
         catch (FailingDiskException e)
         {
@@ -434,6 +461,12 @@ internal sealed class DupesScanCommand : DupesAnalysisCommand<DupesScanSettings>
 
     protected override DupScanResult Run(DupesScanSettings settings, DupScanOptions options, ProgressLog progress, CancellationToken cancellationToken)
     {
+        options = options with
+        {
+            RulesFile = settings.Rules,
+            ExtraRules = ["[exclude-folder]", .. settings.ExcludeFolders, "[exclude-file]", .. settings.ExcludeFiles,
+                "[ignore-folder]", .. settings.IgnoreFolders, "[ignore-file]", .. settings.IgnoreFiles],
+        };
         if (settings.Paths.Length > 0)
         {
             return DupScanner.Scan(settings.Paths, options, progress, cancellationToken);

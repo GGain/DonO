@@ -110,6 +110,8 @@ DonO chỉ gợi ý, không xoá gì. Bạn xem báo cáo rồi tự quyết đ�
   .\dono-cli.exe dupes compare "D:\Anh" "E:\Anh cu"
   ```
 
+So sánh nhiều vị trí, lập kế hoạch gộp và dùng lại chỉ mục qua `dupes report --snapshot`: [hướng dẫn và quy tắc](docs/dupscan/LOCATIONS.md).
+
 Cách tìm trùng và cách chọn bản nên giữ: [DUPES.md](docs/dupscan/DUPES.md). Cách nhận ra thư mục build: [BUILD-FOLDERS.md](docs/dupscan/BUILD-FOLDERS.md).
 
 ### Báo cáo và dữ liệu được lưu ở đâu

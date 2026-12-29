@@ -66,6 +66,14 @@ public sealed class DupesPage : RunPage
         LastReport = lastReport;
         _lastReportShown = lastReport is not null;
         ShowLastReport = new Command(ShowEarlierReport, () => !IsRunning && LastReport is not null);
+        AddFiles = new Command(() =>
+        {
+            var picker = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "Chọn tệp cần quét" };
+            if (picker.ShowDialog() == true)
+                foreach (var path in picker.FileNames)
+                    if (!Folders.Contains(path, StringComparer.OrdinalIgnoreCase)) Folders.Add(path);
+        });
+        PickRules = new Command(() => RulesFile = PickFile("Quy tắc quét", RulesFile, "Văn bản|*.txt|Mọi tệp|*.*") ?? RulesFile);
         AddFolder = new Command(() =>
         {
             if (PickFolder("Chọn ổ hoặc thư mục cần quét", null) is { } folder && !Folders.Contains(folder, StringComparer.OrdinalIgnoreCase))
@@ -99,6 +107,12 @@ public sealed class DupesPage : RunPage
 
     public Command ShowLastReport { get; }
 
+    public Command AddFiles { get; }
+    public Command PickRules { get; }
+    private string _rulesFile = "";
+    public string RulesFile { get => _rulesFile; set => Set(ref _rulesFile, value); }
+    public bool SnapshotOnly { get; set; }
+    public AnalysisSession? Analysis { get; private set; }
     public Command AddFolder { get; }
 
     public Command<string> RemoveFolder { get; }
@@ -220,6 +234,7 @@ public sealed class DupesPage : RunPage
 
     protected override void Reset()
     {
+        Analysis = null;
         base.Reset();
         LastReportShown = false;
         OnlyOneSide.Clear();
@@ -240,7 +255,7 @@ public sealed class DupesPage : RunPage
         }
 
         var paths = Mode == DupesMode.Scan ? Folders.ToList() : [];
-        if (paths.FirstOrDefault(p => !Directory.Exists(p)) is { } missing)
+        if (paths.FirstOrDefault(p => !Directory.Exists(p) && !File.Exists(p)) is { } missing)
         {
             Note(NoteKind.Error, $"Không tìm thấy: {missing}");
             return;
@@ -291,6 +306,9 @@ public sealed class DupesPage : RunPage
             MinFileBytes = minFile,
             MinFolderBytes = minFolder,
             Verify = Verify,
+            Interactive = true,
+            RulesFile = RulesFile.Trim(),
+            SnapshotOnly = Mode == DupesMode.Report && SnapshotOnly,
             Git = Git,
             Parallel = Parallel,
             Drives = drives,
@@ -306,6 +324,11 @@ public sealed class DupesPage : RunPage
         catch (FailingDiskException e)
         {
             Refuse(e, diskWritten ? diskReport : null);
+            return;
+        }
+        catch (ArgumentException e)
+        {
+            Note(NoteKind.Error, e.Message);
             return;
         }
         catch (NoScanException e)
@@ -325,6 +348,7 @@ public sealed class DupesPage : RunPage
             return;
         }
 
+        Analysis = result.Session;
         Show(result);
         ReportTab = result.Suggestions.Count > 0 ? DupScanner.SuggestionsTab : null;
         ReportKept = true;
@@ -341,6 +365,7 @@ public sealed class DupesPage : RunPage
         }
 
         Reset();
+        Analysis = null;
         Note(NoteKind.Info, $"Báo cáo của lần quét lúc {WrittenAt(path)}: {path}");
         Note(NoteKind.Warning, "Ổ và thư mục có thể đã thay đổi từ lúc đó. Quét lại trước khi xoá theo báo cáo này.");
         ReportTab = DupScanner.SuggestionsTab;
@@ -484,7 +509,7 @@ public sealed class DupesPage : RunPage
     private async Task<(IReadOnlyDictionary<char, DriveHealth> Drives, bool Written)> CheckDisksAsync(
         DiskSelection disks, string? history, string? diskReport, ProgressLog progress, CancellationToken cancellationToken)
     {
-        if (!DiskCheck)
+        if (!DiskCheck || (Mode == DupesMode.Report && SnapshotOnly))
         {
             return (new Dictionary<char, DriveHealth>(), false);
         }
