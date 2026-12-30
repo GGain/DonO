@@ -42,7 +42,28 @@ public sealed class DupesPage : RunPage
     private bool _git = true;
     private string _readOn = string.Empty;
     private string _reportFolder = ProductInfo.ReportsDirectory;
-    private string _cache = Path.Combine(ProductInfo.UserDataDirectory, "dupes");
+    public static string DefaultCache => Path.Combine(ProductInfo.UserDataDirectory, "dupes");
+    private static string CachePreference => Path.Combine(ProductInfo.UserDataDirectory, "dupes-location.txt");
+    private string _cache = DefaultCache;
+
+    private void RememberCache(string path)
+    {
+        Cache = path;
+        try
+        {
+            if (path.Equals(DefaultCache, StringComparison.OrdinalIgnoreCase))
+            {
+                if (File.Exists(CachePreference)) File.Delete(CachePreference);
+                return;
+            }
+            Directory.CreateDirectory(ProductInfo.UserDataDirectory);
+            File.WriteAllText(CachePreference, path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Note(NoteKind.Warning, $"Không thể ghi nhớ thư mục chỉ mục. {e.Message}");
+        }
+    }
     private bool _parallel;
     private bool _diskCheck = true;
     private string _diskHistory = DiskHistoryStore.DefaultPath;
@@ -63,6 +84,13 @@ public sealed class DupesPage : RunPage
     /// <param name="lastReport">The newest duplicate report of an earlier run, or null.</param>
     internal DupesPage(string? lastReport)
     {
+        try
+        {
+            if (File.Exists(CachePreference) && File.ReadAllText(CachePreference).Trim() is { Length: > 0 } saved &&
+                Path.IsPathFullyQualified(saved)) _cache = saved;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _cache = DefaultCache; }
+        ResetCache = new Command(() => Cache = DefaultCache);
         LastReport = lastReport;
         _lastReportShown = lastReport is not null;
         ShowLastReport = new Command(ShowEarlierReport, () => !IsRunning && LastReport is not null);
@@ -125,6 +153,7 @@ public sealed class DupesPage : RunPage
 
     public Command PickSaveFolder { get; }
 
+    public Command ResetCache { get; }
     public Command PickCache { get; }
 
     public Command PickDiskHistory { get; }
@@ -188,7 +217,13 @@ public sealed class DupesPage : RunPage
     public string ReportFolder { get => _reportFolder; set => Set(ref _reportFolder, value); }
 
     /// <summary>Folder of the index and the hash cache (--out).</summary>
-    public string Cache { get => _cache; set => Set(ref _cache, value); }
+    public string Cache
+    {
+        get => _cache;
+        set { if (Set(ref _cache, value)) Changed(nameof(EffectiveCache)); }
+    }
+
+    public string EffectiveCache => string.IsNullOrWhiteSpace(Cache) ? DefaultCache : Cache.Trim();
 
     public bool Parallel { get => _parallel; set => Set(ref _parallel, value); }
 
@@ -274,7 +309,8 @@ public sealed class DupesPage : RunPage
             return;
         }
 
-        var output = FullPath(Cache, "Thư mục lưu chỉ mục") ?? Path.Combine(ProductInfo.UserDataDirectory, "dupes");
+        var output = FullPath(EffectiveCache, "Thư mục lưu chỉ mục");
+        if (output is null) return;
         var history = FullPath(DiskHistory, "File lịch sử ổ");
 
         // Every file of the run carries the same time. The folder is made now, so that a wrong path fails before a long scan.
@@ -299,6 +335,7 @@ public sealed class DupesPage : RunPage
             TellTroubled(drives, paths.Count > 0 ? paths : Duplicates.EveryDrive());
         }
 
+        var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
         var options = new DupScanOptions
         {
             Output = output,
@@ -307,6 +344,7 @@ public sealed class DupesPage : RunPage
             MinFolderBytes = minFolder,
             Verify = Verify,
             Interactive = true,
+            MatchingStarted = () => dispatcher.Invoke(() => Activity = MascotActivity.Search),
             RulesFile = RulesFile.Trim(),
             SnapshotOnly = Mode == DupesMode.Report && SnapshotOnly,
             Git = Git,
@@ -348,6 +386,7 @@ public sealed class DupesPage : RunPage
             return;
         }
 
+        RememberCache(output);
         Analysis = result.Session;
         Show(result);
         ReportTab = result.Suggestions.Count > 0 ? DupScanner.SuggestionsTab : null;
@@ -445,7 +484,8 @@ public sealed class DupesPage : RunPage
             }
         }
 
-        var output = FullPath(Cache, "Thư mục lưu chỉ mục") ?? Path.Combine(ProductInfo.UserDataDirectory, "dupes");
+        var output = FullPath(EffectiveCache, "Thư mục lưu chỉ mục");
+        if (output is null) return;
         var history = FullPath(DiskHistory, "File lịch sử ổ");
         var progress = NewProgress();
         var (drives, _) = await CheckDisksAsync(DiskSelection.OfPaths([A, B]), history, diskReport: null, progress, cancellationToken);
@@ -454,6 +494,7 @@ public sealed class DupesPage : RunPage
         try
         {
             var options = new DupScanOptions { Output = output, Parallel = Parallel, Drives = drives, ReadFailingDisks = ReadFailing };
+            Activity = MascotActivity.Search;
             result = await Task.Run(() => DupScanner.Compare(A, B, options, progress, cancellationToken), cancellationToken);
         }
         catch (FailingDiskException e)
@@ -472,6 +513,7 @@ public sealed class DupesPage : RunPage
             return;
         }
 
+        RememberCache(output);
         var differences = result.A.OnlyHere.Count + result.B.OnlyHere.Count + result.Errors.Count;
         Summary = differences == 0
             ? "Hai thư mục có cùng nội dung: mọi file của bên này đều có ở bên kia. Xoá bên nào là do bạn quyết định."

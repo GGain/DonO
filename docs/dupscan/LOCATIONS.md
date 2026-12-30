@@ -4,7 +4,7 @@
 
 Người dùng chọn tệp, thư mục hoặc ổ để xác định tập đầu vào. Tìm trùng trên toàn bộ tập này trước khi chọn nhóm để phân tích. Một đường dẫn đã nằm dưới nguồn khác chỉ được duyệt một lần. Các vị trí trong cùng phép so sánh phải rời nhau. Nếu chọn cả cha và con, giao diện yêu cầu bỏ một vị trí. Phép tìm cặp tự động vẫn có thể so một thư mục con với phần còn lại của thư mục cha.
 
-Trong GUI, mở **So sánh & gộp** sau khi quét hoặc xuất lại từ chỉ mục. Mở nguồn, tìm theo tên thư mục, thêm các vị trí vào lựa chọn rồi nhấn **So sánh lựa chọn**. Có thể đưa một nhóm gợi ý vào lựa chọn, thêm hoặc bỏ thư mục và đổi đích. Lựa chọn tồn tại khi đổi tab trong phiên. Chỉ các tệp được chọn trực tiếp làm đầu vào có ID vị trí riêng.
+Trong GUI, mở **So sánh & gộp** sau khi quét hoặc xuất lại từ chỉ mục. Trong **Tự chọn thư mục**, mở cây hoặc tìm theo tên, tích ít nhất hai vị trí không lồng nhau rồi nhấn **So sánh**. Nếu muốn xem ngay một nhóm có sẵn, chọn **Xem nhóm gợi ý**. Có thể đưa một nhóm gợi ý vào lựa chọn, thêm hoặc bỏ thư mục và đổi đích. Lựa chọn tồn tại khi đổi tab trong phiên. Chỉ các tệp được chọn trực tiếp làm đầu vào có ID vị trí riêng.
 
 ## Đếm theo nội dung
 

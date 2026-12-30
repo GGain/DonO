@@ -1,9 +1,10 @@
 <Window x:Class="DonO.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:infra="clr-namespace:DonO.App.Infrastructure"
         xmlns:pages="clr-namespace:DonO.App.Pages"
         xmlns:views="clr-namespace:DonO.App.Views"
-        Title="Dọn Ổ" Height="820" Width="1280" MinHeight="560" MinWidth="900"
+        Icon="/DonO;component/Assets/DonO.ico" Title="Dọn Ổ" Height="820" Width="1280" MinHeight="560" MinWidth="900"
         WindowStartupLocation="CenterScreen" Background="{StaticResource Surface}">
     <Window.Resources>
         <CollectionViewSource x:Key="Grouped" Source="{Binding Sections}">
@@ -34,9 +35,19 @@
 
         <DockPanel Background="{StaticResource Sidebar}">
             <StackPanel DockPanel.Dock="Top" Margin="22,20,16,12">
-                <TextBlock Text="Dọn Ổ" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Ink}" />
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                    <infra:DriveMascot Width="36" Height="36" Margin="0,0,10,0" />
+                    <TextBlock Text="Dọn Ổ" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{StaticResource Ink}" />
+                </StackPanel>
                 <TextBlock Text="Dọn ổ đĩa an toàn, xem trước rồi mới làm" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" />
             </StackPanel>
+            <Button DockPanel.Dock="Bottom" Margin="16,12,16,18" Style="{StaticResource Secondary}"
+                    Click="ShowSupport" AutomationProperties.Name="Ủng hộ tôi">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="♡" FontSize="20" Foreground="{StaticResource Accent}" Margin="0,0,8,0" />
+                    <TextBlock Text="Ủng hộ tôi" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
             <ListBox ItemsSource="{Binding Source={StaticResource Grouped}}" SelectedItem="{Binding Current}"
                      Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource NavItem}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Các màn hình">

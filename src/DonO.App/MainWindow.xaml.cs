@@ -18,6 +18,8 @@ public partial class MainWindow : Window
         DataContext = _shell;
     }
 
+    private void ShowSupport(object sender, RoutedEventArgs e) => new SupportWindow { Owner = this }.ShowDialog();
+
     /// <summary>
     /// A run still going is asked about first. Closing cancels it and waits a little, so that what it already compared
     /// is saved for next time, then closes.

@@ -40,7 +40,7 @@ Mã của app:
 | Ổ đĩa và dữ liệu | **Ổ đĩa** | Như `dono-cli disks` (§3). |
 | | **Dữ liệu trùng** | Như `dono-cli dupes scan`, `report`, `compare` (§4). |
 | Lưu giữ | Khu cách ly & Lịch sử | Sắp có. |
-| Ứng dụng | **Cài đặt** | Nơi lưu (báo cáo, dữ liệu làm việc, lịch sử ổ, chỉ mục tìm trùng) kèm nút mở thư mục; phần cài đặt dọn dẹp ghi "Sắp có"; Giới thiệu & Ủng hộ có phiên bản, giấy phép, nút đọc giấy phép. |
+| Ứng dụng | **Cài đặt** | Nơi lưu (báo cáo, dữ liệu làm việc, lịch sử ổ, chỉ mục tìm trùng dùng chung với màn hình quét, mặc định tại `%LOCALAPPDATA%\DonO\dupes`, ghi nhớ đường dẫn tùy chọn sau khi chạy thành công) kèm nút mở thư mục; phần cài đặt dọn dẹp ghi "Sắp có"; Giới thiệu có phiên bản, giấy phép, nút đọc giấy phép. |
 
 Cửa sổ mở ở màn hình Ổ đĩa, vì đó là việc làm được ngay. Mỗi màn hình chạy việc dài chia hai cột: lựa chọn bên trái với nút chạy và nút Hủy luôn ở đáy; kết quả bên phải gồm dòng tóm tắt, các thẻ, lời nhắc, rồi báo cáo HTML nhúng.
 
@@ -88,6 +88,8 @@ Lựa chọn còn lại khớp với CLI: so toàn bộ nội dung (`--verify`),
 - Phần tóm tắt phía trên cao tối đa 360 px và cuộn được, kể cả khi danh sách file chỉ có ở một bên rất dài. Giới hạn đặt trên chính `ScrollViewer`: đặt trên hàng `Auto` của lưới thì phần thừa bị cắt mà không có thanh cuộn. Màn hình Ổ đĩa cũng vậy, tối đa 340 px.
 - Trong lúc quét, nhật ký tiến độ hiện ở cột phải và tự cuộn; dòng trạng thái định kỳ (số file, tốc độ) thay vào một dòng chứ không nối thêm (`ProgressLog` nhận `status`).
 - Hủy giữa chừng thì phần nội dung đã so được giữ lại trong chỉ mục cho lần sau, như CLI.
+
+- **Ủng hộ tôi** ở cuối thanh bên mở thông tin chuyển khoản và lời cảm ơn ngay trong ứng dụng (FR-25).
 
 ## 5. Báo cáo nhúng (WebView2)
 
@@ -154,7 +156,6 @@ Kịch bản chạy bằng tay, trên Windows 10 hoặc 11, với `DonO.exe` b�
 - **Các màn hình dọn dẹp và Khu cách ly & Lịch sử** chưa có chức năng (GĐ1–2).
 - **Lựa chọn không được nhớ** giữa các lần mở app: chưa có `settings.json` (DESIGN §A4).
 - **Chuỗi hiển thị chưa nằm trong `.resx`** và chưa có tiếng Anh (NFR-09). Khi tách ra resource, phần dùng chung trong DonO.Workflows cũng phải đi cùng.
-- **Nút Ủng hộ chưa có**: địa chỉ repo chính thức trong `DONATE.md` vẫn là chỗ trống, nên màn hình Cài đặt chỉ nói nút sẽ có khi phát hành (FR-25).
 - **Không có `--json`** trong GUI; ai cần dữ liệu máy đọc thì dùng CLI.
 - **Chưa có biểu tượng app, chưa ký số** (REQUIREMENTS D-07, NFR-07).
 - **Chưa thử với trình đọc màn hình** ngoài việc các ô nhập và danh sách có tên cho UI Automation.

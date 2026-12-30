@@ -168,9 +168,33 @@ Mọi đóng góp đều được chào đón, kể cả khi bạn không biết
 
 Phát hiện lỗ hổng bảo mật, hoặc Dọn Ổ xoá nhầm dữ liệu? Xem [SECURITY.md](SECURITY.md).
 
-## Ủng hộ
+## Ủng hộ Dọn Ổ
 
-Dọn Ổ miễn phí và sẽ luôn miễn phí. Nếu muốn ủng hộ, bạn có thể chuyển khoản qua mã QR ở [DONATE.md](DONATE.md). Ủng hộ hoàn toàn tự nguyện và không mở khoá thêm tính năng nào.
+Dọn Ổ là phần mềm mã nguồn mở và luôn miễn phí. Nếu Dọn Ổ giúp bạn tiết kiệm thời gian hoặc giải phóng dung lượng ổ đĩa, bạn có thể mời mình một ly cà phê để mình tiếp tục phát triển và hoàn thiện ứng dụng.
+
+<p align="center">
+  <img src="docs/images/donate-qr.png" alt="VietQR ủng hộ Dọn Ổ qua TPBank, chủ tài khoản NGUYEN DUC GIANG" width="250">
+</p>
+
+| Thông tin | Chi tiết |
+|---|---|
+| Ngân hàng | TPBank |
+| Chủ tài khoản | NGUYEN DUC GIANG |
+| Số tài khoản | `12358112358` |
+
+Vui lòng kiểm tra tên người nhận trong ứng dụng ngân hàng trước khi chuyển. Mọi đóng góp đều tự nguyện và không ảnh hưởng đến quyền sử dụng các tính năng.
+
+**Mặc định bạn được giữ ẩn danh.** Nếu muốn công khai tên trong danh sách tri ân, hãy nhập nội dung chuyển khoản theo mẫu sau.
+
+`Ung ho DonO - Public - Ten hien thi`
+
+Thay `Ten hien thi` bằng tên thật, biệt danh hoặc tên GitHub của bạn. Ví dụ `Ung ho DonO - Public - DevABC` sẽ được ghi là **DevABC**.
+
+Lựa chọn này chỉ áp dụng cho tên hiển thị. Mình chỉ đăng lời nhắn khi bạn đồng ý riêng. Mình sẽ lọc trước khi đăng và loại bỏ tên hoặc lời nhắn vi phạm chuẩn mực cộng đồng, kể cả nội dung kích động thù hận, miệt thị hay xúc phạm người khác.
+
+**Cảm ơn bạn đã đồng hành cùng Dọn Ổ!** ❤️
+
+[Xem danh sách tri ân](DONATE.md)
 
 ## Giấy phép
 

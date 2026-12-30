@@ -73,7 +73,20 @@ details summary { cursor: pointer; color: var(--accent-ink); font-size: 13px; }
 .analysis button:hover{background:var(--hover)}
 .analysis .parts {display:flex;min-width:100px;height:12px;border-radius:5px;overflow:hidden}
 .analysis .card h2 {margin-top:0}
-.analysis .card>div {max-height:265px;overflow:auto}
+.analysis .branch-list {max-height:360px;overflow:auto;padding:5px 0;border-block:1px solid var(--line);margin-bottom:10px}
+.analysis .branch {margin-left:14px;border-left:1px solid var(--line);padding-left:6px}
+.analysis .branch-row {display:grid;grid-template-columns:28px 1fr auto;align-items:center;min-height:34px;padding-right:8px}
+.analysis .branch-row:hover {background:var(--hover)}
+.analysis .branch-row:has(:checked) {background:rgba(var(--heat),.12)}
+.analysis .branch-row label {display:flex;align-items:center;gap:8px;cursor:pointer;overflow-wrap:anywhere}
+.analysis .branch-row small {color:var(--ink-2);padding-left:8px;white-space:nowrap}
+.analysis .branch-row button {border:none;background:none;margin:0;padding:3px;font-size:18px}
+.analysis input[type=checkbox] {width:16px;height:16px;margin:0;flex:none;accent-color:var(--accent)}
+.analysis input[type=search] {width:100%;cursor:text;color:var(--ink)}
+.analysis button[aria-pressed=true],.analysis .card>button:first-of-type:not(:disabled) {background:var(--accent-ink);color:var(--surface)}
+.analysis button:disabled {opacity:.5;cursor:default}
+.analysis .card button {overflow-wrap:anywhere}
+.analysis .card {margin-top:10px}
 .analysis .tiles {margin:16px 0}
 </style>
 </head>
@@ -237,7 +250,10 @@ function renderOverview() {
       el('div',{},'Bản ghi băm: '+count(p.loaded)+' đã nạp · '+count(p.reused)+' lượt dùng lại · '+count(p.added)+' mới · '+count(p.removed)+' loại khỏi cache · '+count(p.unavailable)+' thiếu khi đọc chỉ mục'),
       el('small',{},'Bộ quét '+count(p.totalMs)+' ms, chưa tính chuẩn bị và xuất HTML/CSV. '),
       el('a',{href:'#so-sanh'},'Xem các nhóm và dự tính dung lượng cần chép')));
-    if(data.incomplete)root.prepend(el('p',{className:'note'},'Có mục bị bỏ qua, không đọc được hoặc kết quả từ chỉ mục. Xem tab Bỏ qua trước khi dọn.'));
+    if(!p.fresh)root.prepend(el('p',{className:'muted'},'Đang xem chỉ mục đã lưu. Thay đổi sau lần quét có thể chưa được cập nhật.'));
+    if(data.errors.length || data.skippedLinks.length || data.cloudFiles || data.rules?.total)
+      root.prepend(el('p',{className:'note'},'Một số mục bị bỏ qua hoặc không đọc được. ',el('a',{href:'#bo-qua'},'Xem chi tiết')));
+    if(p.unavailable)root.prepend(el('p',{className:'note'},'Thiếu mã băm cho một số phép so sánh. Quét lại để bổ sung.'));
   }
   const rows = data.volumes.map((v,i) => el('tr', {},
     el('td', {}, el('b', {}, drive(v.root))),
@@ -519,8 +535,8 @@ function renderLocations(){
   const output=el('div',{}), menu=el('select',{'aria-label':'Nhóm phân tích'});
   const groups=data.locations;
   const status=el('p',{className:'muted'});
-  const picker=el('div',{className:'card'}), picked=el('div',{}), list=el('div',{});
-  const refresh=()=>picked.replaceChildren(...Array.from(selected,([id,path])=>button('× '+path,()=>{selected.delete(id);refresh()})));
+  const picker=el('div',{className:'card'}), picked=el('div',{});
+  let refresh=()=>{};
   function display(g){
     if(g.error){status.textContent=g.error;return}
     const rows=g.locations;
@@ -575,7 +591,7 @@ function renderLocations(){
       tile(bytes(g.within),'dư nội bộ'),tile(bytes(g.across),'dư giữa các vị trí')),
       el('p',{className:'muted'},'Mỗi nội dung được tính một lần ở mỗi vị trí trước khi so sánh. Số liệu từng nhóm có thể chồng lấn, không cộng các nhóm.'),
       el('p',{},'Có bản khác ngoài lựa chọn: '+bytes(g.outside)+' · Bỏ qua '+count(g.skipped)+' tệp hoặc liên kết.'),
-      (g.unverified||data.incomplete||data.conflicts.length||!data.performance.verify||data.minHashSize>1) ?
+      (g.unverified||data.performance.unavailable||data.rules?.total||data.errors.length||data.cloudFiles||data.skippedLinks.length||data.conflicts.length||!data.performance.verify||data.minHashSize>1) ?
         el('p',{className:'note'},'Chỉ ước tính. Có giới hạn quét, mục bảo vệ, xung đột hoặc nội dung chưa kiểm chứng. Không dùng để quyết định xoá cả thư mục.') : "",
       table(['Vị trí','#Tổng','#Chỉ ở đây','#Có nơi khác','#Dư nội bộ','Phân bố'],rows.map((l,i)=>el('tr',{},
         el('td',{className:'path'},(i+1)+' · '+l.path),cell(bytes(l.bytes)),cell(bytes(l.unique-l.shared)),cell(bytes(l.shared)),cell(bytes(l.internal)),
@@ -586,39 +602,114 @@ function renderLocations(){
       table(['Vị trí cùng chứa','#Số nội dung','#Dung lượng'],g.sets.map(s=>el('tr',{},el('td',{},s.members.map(i=>i+1).join(' + '),live && ids.every(i=>i>=0) && button('Xem tệp',()=>contents(s.members))),cell(count(s.contents)),cell(bytes(s.bytes))))),files,
       el('h2',{},'Nếu gộp về một nơi'),target,plan);
     if(live && ids.every(i=>i>=0)){
-      output.prepend(button('Đưa nhóm vào lựa chọn',()=>{selected.clear();rows.forEach(l=>selected.set(l.id,l.path));refresh();picker.scrollIntoView()}));
+      output.prepend(button('Đưa nhóm vào lựa chọn',()=>{selected.clear();rows.forEach(l=>selected.set(l.id,l.path));switchMode(true);picker.scrollIntoView()}));
       output.append(button('Xuất HTML với nhóm này',()=>ask('export',{ids},v=>status.textContent=v.error||(v?'Đã lưu báo cáo.':'Đã huỷ xuất.'))));
     }
   }
+  const manual=el('div',{}), suggested=el('div',{});
+  const manualTab=button('Tự chọn thư mục',()=>switchMode(true));
+  const autoTab=button('Xem nhóm gợi ý',()=>switchMode(false));
+  let version=0;
+  function switchMode(custom){
+    version++;
+    manual.hidden=!custom;
+    suggested.hidden=custom;
+    manualTab.setAttribute('aria-pressed',String(custom));
+    autoTab.setAttribute('aria-pressed',String(!custom));
+    output.replaceChildren();
+    status.textContent='';
+    if(custom)refresh();
+    else if(groups.length)display(groups[menu.selectedIndex].summary);
+    else status.textContent='Chưa có nhóm gợi ý.';
+  }
   if(live){
-    const query=el('input',{type:'search',placeholder:'Tên thư mục',maxLength:256});
-    refreshSelection=refresh;refresh();
-    let sequence=0;
-    function browse(parent=-1,search='',offset=0){
-      const current=++sequence;
+    const tree=el('div',{className:'branch-list'}), matches=el('div',{className:'branch-list',hidden:true});
+    const query=el('input',{type:'search',placeholder:'Tìm tên thư mục…',maxLength:256,'aria-label':'Tìm tên thư mục'});
+    const compare=button('So sánh',()=>{
+      status.textContent='Đang tính…';
+      const start=performance.now(), current=++version;
+      ask('compare',{ids:[...selected.keys()]},g=>{
+        if(current!==version)return;
+        status.textContent='Kết quả cho '+selected.size+' vị trí · '+Math.round(performance.now()-start)+' ms';
+        display(g);
+      });
+    });
+    const reset=button('Bỏ chọn tất cả',()=>{selected.clear();refresh()});
+    const nested=(a,b)=>a.toLowerCase().startsWith(b.toLowerCase().replace(/[\\/]$/,'')+'\\');
+    function sync(){
+      for(const box of picker.querySelectorAll('input[type=checkbox]')){
+        box.checked=selected.has(+box.value);
+        box.disabled=!box.checked && (selected.size>=64 || [...selected.values()].some(p=>nested(p,box.dataset.path)||nested(box.dataset.path,p)));
+        box.title=box.disabled?'Bỏ chọn vị trí chồng lấn hoặc giảm số mục đang chọn':'';
+      }
+    }
+    refresh=()=>{
+      version++;
+      output.replaceChildren();
+      status.textContent='';
+      compare.disabled=selected.size<2;
+      compare.textContent=selected.size?'So sánh ('+selected.size+')':'So sánh';
+      reset.hidden=!selected.size;
+      picked.replaceChildren(...Array.from(selected,([id,path])=>button('× '+path,()=>{selected.delete(id);refresh()})));
+      sync();
+    };
+    refreshSelection=()=>switchMode(true);
+    function load(target,parent,search='',offset=0){
+      const pending=el('span',{className:'muted'},'Đang tải…');
+      target.append(pending);
       ask('browse',{parent,search,offset},items=>{
-        if(current!==sequence)return;
+        if(!target.contains(pending))return;
+        pending.remove();
         if(items.error){status.textContent=items.error;return}
-        list.replaceChildren(...items.slice(0,100).map(f=>el('div',{},
-          button('+ Chọn',()=>{selected.set(f.id,f.path);refresh()}),!f.file&&button('Mở',()=>browse(f.id)),f.path+' · '+bytes(f.bytes))));
-        if(offset)list.append(button('Trước',()=>browse(parent,search,offset-100)));
-        if(items.length>100)list.append(button('Tiếp',()=>browse(parent,search,offset+100)));
+        if(!items.length)target.append(el('p',{className:'muted'},'Không tìm thấy thư mục.'));
+        for(const item of items.slice(0,100)){
+          const children=el('div',{className:'branch',hidden:true});
+          const toggle=button('▸',()=>{
+            children.hidden=!children.hidden;
+            toggle.setAttribute('aria-expanded',String(!children.hidden));
+            toggle.textContent=children.hidden?'▸':'▾';
+            if(!children.childElementCount)load(children,item.id);
+          });
+          toggle.setAttribute('aria-expanded','false');
+          toggle.setAttribute('aria-label','Thư mục con của '+item.path);
+          const box=el('input',{type:'checkbox',value:item.id,onchange:()=>{
+            if(box.checked)selected.set(item.id,item.path);else selected.delete(item.id);
+            refresh();
+          }});
+          box.dataset.path=item.path;
+          const label=parent<0?item.path:item.path.split('\\').pop();
+          target.append(el('div',{className:'branch-row'},item.hasChildren?toggle:el('span',{}),
+            el('label',{title:item.path},box,el('span',{},label)),el('small',{},bytes(item.bytes))),children);
+          if(!search && parent===-1 && items.length===1 && item.hasChildren)toggle.click();
+        }
+        if(items.length>100){
+          const more=button('Xem thêm',()=>{more.remove();load(target,parent,search,offset+100)});
+          target.append(more);
+        }
+        sync();
       });
     }
-    picker.append(el('h2',{},'Chọn vị trí trong chỉ mục'),button('Nguồn quét',()=>browse()),query,button('Tìm',()=>browse(-1,query.value)),list,picked,
-      button('So sánh lựa chọn',()=>{status.textContent='Đang tính…';const start=performance.now();ask('compare',{ids:[...selected.keys()]},g=>{
-        status.textContent='Phân tích và truyền dữ liệu trong '+Math.round(performance.now()-start)+' ms';display(g)})}),
-      button('Bỏ chọn',()=>{selected.clear();refresh()}));
-    root.append(picker);browse();
+    let delay;
+    query.oninput=()=>{
+      clearTimeout(delay);
+      const text=query.value.trim();
+      tree.hidden=!!text;matches.hidden=!text;matches.replaceChildren();
+      if(text)delay=setTimeout(()=>load(matches,-1,text),220);
+    };
+    picker.append(el('h2',{},'Chọn thư mục để so sánh'),
+      el('p',{className:'muted'},'Mở ▸ để xem thư mục con. Tích ít nhất hai vị trí. Thư mục đã chọn bao gồm toàn bộ thư mục con.'),
+      query,tree,matches,picked,compare,reset);
+    manual.append(picker);
+    root.append(el('div',{className:'modes'},manualTab,autoTab),manual);
+    load(tree,-1);
   }
-  groups.forEach((g,i)=>menu.append(el('option',{value:i},g.name+' · '+g.summary.locations.length+' vị trí')));
-  menu.onchange=()=>display(groups[+menu.value].summary);
-  root.append(el('h2',{},'Nhóm đã phân tích'),menu,status,output);
-  if(groups.length){
-    if(groups.length>1 && groups[0].summary.locations.length===1)menu.selectedIndex=1;
-    display(groups[menu.selectedIndex].summary);
-  }
-  else status.textContent='Mở chỉ mục trong Dọn Ổ để chọn nhóm nhỏ hơn.';
+  groups.forEach(g=>menu.append(el('option',{},g.name+' · '+g.summary.locations.length+' vị trí')));
+  if(groups.length>1 && groups[0].summary.locations.length===1)menu.selectedIndex=1;
+  menu.onchange=()=>switchMode(false);
+  suggested.append(el('h2',{},'Các nhóm có sẵn'),el('p',{className:'muted'},
+    live?'Chọn một nhóm để xem ngay. Bạn không cần tích thêm thư mục.':'Chọn một nhóm để xem kết quả đã lưu. Mở chỉ mục trong ứng dụng để tự chọn thư mục khác.'),menu);
+  root.append(suggested,status,output);
+  switchMode(!!live);
   return root;
 }
 const tabs = [

@@ -9,7 +9,7 @@ internal record Distribution(int[] Members, long Bytes, int Contents);
 internal record LocationSummary(Location[] Locations, long[][] Common, int[][] Counts, Distribution[] Sets,
     long Unique, long Within, long Across, long Outside, int Unverified, int Skipped, int SetCount);
 internal record LocationGroup(string Name, LocationSummary Summary);
-internal record LocationItem(int Id, string Path, long Bytes, bool File);
+internal record LocationItem(int Id, string Path, long Bytes, bool File, bool HasChildren);
 
 /// <summary>Immutable after indexing. The WebView can request only IDs, never arbitrary paths.</summary>
 internal sealed class LocationAnalysis(FileIndex index, FolderTree tree, Duplicates duplicates, FileOrigin[] origins)
@@ -23,7 +23,7 @@ internal sealed class LocationAnalysis(FileIndex index, FolderTree tree, Duplica
         var search = !string.IsNullOrWhiteSpace(query);
         var ids = search ? Enumerable.Range(0, index.Dirs.Count) : parent < 0 ? _roots : tree.ChildrenOf(parent).ToArray();
         return ids.Where(i => !search || index.Dirs[i].Name.Contains(query!, StringComparison.OrdinalIgnoreCase))
-            .Select(i => new LocationItem(i, index.GetDirPath(i), tree.TotalBytes[i], index.FileRoots.Contains(i)));
+            .Select(i => new LocationItem(i, index.GetDirPath(i), tree.TotalBytes[i], index.FileRoots.Contains(i), tree.ChildrenOf(i).Length > 0));
     }
 
     public List<LocationGroup> Defaults(List<FolderPair> pairs)

@@ -11,8 +11,9 @@ namespace DonO.App.Pages;
 /// <summary>Settings (DESIGN §A5.2, 7): where things are kept, and About & Support (FR-25). The cleaning settings come later.</summary>
 public sealed class SettingsPage
 {
-    public SettingsPage()
+    public SettingsPage(DupesPage duplicates)
     {
+        Duplicates = duplicates;
         OpenData = new Command(() => OpenFolder(ProductInfo.UserDataDirectory));
         OpenReports = new Command(() => OpenFolder(ProductInfo.ReportsDirectory));
         OpenLicense = new Command(OpenLicenseText);
@@ -30,7 +31,7 @@ public sealed class SettingsPage
 
     public string DiskHistory => DiskHistoryStore.DefaultPath;
 
-    public string DupesCache => Path.Combine(ProductInfo.UserDataDirectory, "dupes");
+    public DupesPage Duplicates { get; }
 
     public IReadOnlyList<string> Later { get; } =
     [

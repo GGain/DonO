@@ -31,6 +31,9 @@ public sealed record DupScanOptions
     public string? RulesFile { get; init; }
     public string[] ExtraRules { get; init; } = [];
     public bool Interactive { get; init; }
+
+    /// <summary>Signals the transition from cataloguing to duplicate matching.</summary>
+    public Action? MatchingStarted { get; init; }
     public bool SnapshotOnly { get; init; }
     public required string Output { get; init; }
 
@@ -205,6 +208,7 @@ public static class DupScanner
     {
         using var cache = new HashCache(Path.Combine(output, HashFile));
         var catalogMs = timer.ElapsedMilliseconds;
+        options.MatchingStarted?.Invoke();
         var finder = new DuplicateFinder(index, cache, access, progress);
         var duplicates = finder.Find(options.MinFileBytes, options.Verify, cancellationToken);
         var hashedMs = timer.ElapsedMilliseconds;
@@ -267,7 +271,7 @@ public static class DupScanner
         model = model with
         {
             Locations = locations,
-            Incomplete = incomplete || options.SnapshotOnly || options.ReadOn != null,
+            Incomplete = incomplete,
             Rules = new
             {
                 Groups = index.Hits.GroupBy(h => h.Rule).Select(g => new { Rule = g.Key, Count = g.Count(),

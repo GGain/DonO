@@ -25,6 +25,22 @@ public sealed class PagesTests
     }
 
     [Fact]
+    public void IndexLocationFollowsTheSameSelectionInBothViews()
+    {
+        var shell = new Shell(() => []);
+        var dupes = shell.Sections.Select(s => s.Page).OfType<DupesPage>().Single();
+        var settings = shell.Sections.Select(s => s.Page).OfType<SettingsPage>().Single();
+        dupes.Cache = Path.GetTempPath();
+        Assert.Equal(dupes.Cache, settings.Duplicates.EffectiveCache);
+        dupes.ReportFolder = "reports";
+        Assert.Equal(dupes.Cache, settings.Duplicates.EffectiveCache);
+        dupes.ResetCache.Execute(null);
+        Assert.Equal(DupesPage.DefaultCache, settings.Duplicates.EffectiveCache);
+        dupes.Cache = " ";
+        Assert.Equal(DupesPage.DefaultCache, settings.Duplicates.EffectiveCache);
+    }
+
+    [Fact]
     public void Disks_EveryDisk_IsAnEmptySelection()
     {
         var (selection, error) = Disks('C', 'J').Choice();

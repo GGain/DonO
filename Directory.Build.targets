@@ -1,0 +1,44 @@
+<Project>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'DonO.App' or '$(MSBuildProjectName)' == 'DonO.Cli'">
+    <DonOExecutable>true</DonOExecutable>
+    <AssemblyTitle>Dọn Ổ</AssemblyTitle>
+    <Company>Nguyen Duc Giang</Company>
+    <Copyright>© 2026 Nguyen Duc Giang</Copyright>
+    <ApplicationIcon>$(MSBuildThisFileDirectory)src/DonO.App/Assets/DonO.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <!-- The SDK copies the DLL's VERSIONINFO into the Windows host. Only replace
+       the two equal-length UTF-16 values, before copying or signing the host. -->
+  <UsingTask TaskName="SetDonOHostNames" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <HostFile ParameterType="System.String" Required="true" />
+      <BaseName ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var bytes = File.ReadAllBytes(HostFile);
+        var text = Encoding.Unicode.GetString(bytes);
+        bool changed = false;
+        foreach (var key in new[] { "InternalName", "OriginalFilename" })
+        {
+            int at = text.IndexOf(key + "\0", StringComparison.Ordinal);
+            if (at < 0) throw new InvalidDataException("Missing VERSIONINFO " + key);
+            int start = (at + key.Length + 2) & ~1;
+            string name = text.Substring(start, BaseName.Length + 5);
+            if (name == BaseName + ".exe\0") continue;
+            if (name != BaseName + ".dll\0") throw new InvalidDataException("Unexpected VERSIONINFO " + key);
+            Encoding.Unicode.GetBytes("exe").CopyTo(bytes, (start + BaseName.Length + 1) * 2);
+            changed = true;
+        }
+        if (changed) File.WriteAllBytes(HostFile, bytes);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="SetDonOExecutableMetadata" AfterTargets="_CreateAppHost"
+          Condition="'$(DonOExecutable)' == 'true' and '$(UseAppHost)' == 'true' and '$(DesignTimeBuild)' != 'true' and '$(AppHostIntermediatePath)' != '' and '$(_NativeExecutableExtension)' == '.exe'">
+    <SetDonOHostNames HostFile="$(AppHostIntermediatePath)" BaseName="$(AssemblyName)" />
+  </Target>
+</Project>

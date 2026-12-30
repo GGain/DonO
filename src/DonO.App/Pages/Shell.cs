@@ -25,6 +25,7 @@ public sealed class Shell : Observable
     public Shell(Func<IReadOnlyList<DriveChoice>>? listDrives = null)
     {
         const string clean = "Dọn dẹp", tools = "Ổ đĩa và dữ liệu", keep = "Lưu giữ", app = "Ứng dụng";
+        var duplicates = new DupesPage();
         Sections =
         [
             new(clean, "Tổng quan", "\uE80F", new ComingSoonPage(
@@ -66,7 +67,7 @@ public sealed class Shell : Observable
                     "Liên kết tới Lịch sử và Khu cách ly.",
                 ])),
             new(tools, "Ổ đĩa", "\uEDA2", new DisksPage(listDrives)),
-            new(tools, "Dữ liệu trùng", "\uE8C8", new DupesPage()),
+            new(tools, "Dữ liệu trùng", "\uE8C8", duplicates),
             new(keep, "Khu cách ly & Lịch sử", "\uE81C", new ComingSoonPage(
                 "Khu cách ly & Lịch sử",
                 "Những gì đã dọn: lấy lại, giữ thêm, hoặc xoá hẳn.",
@@ -75,7 +76,7 @@ public sealed class Shell : Observable
                     "Gia hạn thời gian giữ trong khu cách ly.",
                     "Xoá hẳn ngay khi chắc chắn không cần nữa.",
                 ])),
-            new(app, "Cài đặt", "\uE713", new SettingsPage()),
+            new(app, "Cài đặt", "\uE713", new SettingsPage(duplicates)),
         ];
         _current = Sections.First(s => s.Page is DisksPage);
     }

@@ -1,25 +1,34 @@
-# Ủng hộ Dọn Ổ
+# ❤️ Những người đồng hành cùng Dọn Ổ
 
-Dọn Ổ miễn phí và sẽ luôn miễn phí: không có bản trả phí, không khóa tính năng. Nếu Dọn Ổ giúp bạn lấy lại dung lượng ổ C và bạn muốn ủng hộ người làm, bạn có thể chuyển khoản qua mã QR bên dưới. Mọi khoản ủng hộ đều tự nguyện, bao nhiêu cũng được.
+Cảm ơn các cá nhân và tổ chức đã hỗ trợ kinh phí để mình tiếp tục phát triển Dọn Ổ và duy trì ứng dụng miễn phí cho cộng đồng.
 
-<p align="center">
-  <img src="docs/images/donate-qr.png" alt="Mã QR chuyển khoản ủng hộ Dọn Ổ" width="280">
-</p>
+## Danh sách tri ân
 
-| | |
-|---|---|
-| Chủ tài khoản | `<TÊN CHỦ TÀI KHOẢN>` |
-| Ngân hàng | `<TÊN NGÂN HÀNG>` |
-| Nội dung gợi ý | `Ung ho Don O` |
+*Hiện chưa có thông tin ủng hộ được công khai.*
 
-## Để không bị lừa
+<!-- Khi có sự đồng ý, thay dòng trên bằng bảng sau và thêm mỗi lượt ủng hộ một dòng.
+| Tháng/năm | Người ủng hộ | Lời nhắn |
+|---|---|---|
+-->
 
-- Chỉ quét mã QR trên trang này, trong repo chính thức `github.com/<tai-khoan-github>/DonO`. Bản sao chép, trang web lạ hay bản Dọn Ổ tải từ nơi khác có thể đã bị thay mã QR.
-- Trước khi bấm chuyển, kiểm tra **tên chủ tài khoản** hiện trong app ngân hàng có khớp với tên ở bảng trên không.
-- Dọn Ổ không bao giờ nhắn tin, gọi điện hay gửi email xin tiền. Ủng hộ cũng không mở khóa thêm tính năng nào.
+## Cách ghi tên trong danh sách tri ân
 
-## Ủng hộ mà không tốn tiền
+**Mặc định bạn được giữ ẩn danh.** Nếu muốn công khai tên trong danh sách tri ân, hãy nhập nội dung chuyển khoản theo mẫu sau.
+
+`Ung ho DonO - Public - Ten hien thi`
+
+Thay `Ten hien thi` bằng tên thật, biệt danh hoặc tên GitHub của bạn. Ví dụ `Ung ho DonO - Public - DevABC` sẽ được ghi là **DevABC**.
+
+Lựa chọn này chỉ áp dụng cho tên hiển thị. Mình chỉ đăng lời nhắn khi bạn đồng ý riêng. Mình sẽ lọc trước khi đăng và loại bỏ tên hoặc lời nhắn vi phạm chuẩn mực cộng đồng, kể cả nội dung kích động thù hận, miệt thị hay xúc phạm người khác.
+
+Nếu bạn để trống, ghi `Ung ho DonO` hoặc không yêu cầu công khai rõ ràng theo mẫu, mình sẽ ghi **Ẩn danh**. Mình không lấy tên từ tài khoản chuyển tiền.
+
+Danh sách chỉ ghi thời gian theo tháng và năm. Mình không đăng số tiền, thông tin tài khoản, mã giao dịch hay nguyên văn nội dung chuyển khoản và không xếp hạng người ủng hộ.
+
+[Ủng hộ Dọn Ổ qua VietQR](README.md#ủng-hộ-dọn-ổ)
+
+## Những cách khác để đồng hành
 
 - Giới thiệu Dọn Ổ cho bạn bè, đồng nghiệp.
-- Báo lỗi, đề xuất ứng dụng cần hỗ trợ, hoặc viết rule. Xem [CONTRIBUTING.md](CONTRIBUTING.md).
-- Gắn sao (Star) cho repo trên GitHub.
+- [Báo lỗi, đề xuất tính năng hoặc đóng góp mã nguồn](CONTRIBUTING.md).
+- Gắn sao cho dự án trên GitHub.

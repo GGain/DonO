@@ -46,6 +46,13 @@ public abstract class RunPage : Observable, IRunning
 
     private CancellationTokenSource? _cancel;
     private bool _isRunning;
+    private MascotActivity _activity;
+
+    public MascotActivity Activity
+    {
+        get => _activity;
+        protected set => Set(ref _activity, value);
+    }
     private string _status = string.Empty;
     private string? _reportPath;
     private string? _reportTab;
@@ -250,6 +257,7 @@ public abstract class RunPage : Observable, IRunning
     {
         Reset();
         _cancel = new CancellationTokenSource();
+        Activity = MascotActivity.Scan;
         IsRunning = true;
         var done = new TaskCompletionSource();
         _finished = done.Task;
@@ -263,6 +271,7 @@ public abstract class RunPage : Observable, IRunning
         }
         finally
         {
+            Activity = MascotActivity.Idle;
             IsRunning = false;
             Status = string.Empty;
             _cancel.Dispose();

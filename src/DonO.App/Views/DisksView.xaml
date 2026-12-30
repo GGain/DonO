@@ -91,8 +91,13 @@
             </Grid.RowDefinitions>
 
             <StackPanel Visibility="{Binding IsRunning, Converter={StaticResource Visible}}">
-                <TextBlock Text="{Binding Status}" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" />
-                <ProgressBar Style="{StaticResource Busy}" />
+                <DockPanel>
+                    <infra:DriveMascot Activity="{Binding Activity}" Width="56" Height="56" Margin="0,0,12,8" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Status}" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" />
+                        <ProgressBar Style="{StaticResource Busy}" />
+                    </StackPanel>
+                </DockPanel>
             </StackPanel>
 
             <!-- The limit sits on the ScrollViewer itself: on an Auto row it would only clip the end, with no scroll bar. -->

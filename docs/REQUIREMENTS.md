@@ -78,7 +78,7 @@ Bộ tài liệu của dự án:
 | D-10 | Giấy phép **GPL-3.0-or-later**. Ai phân phối bản sửa đổi đều phải công bố mã nguồn theo GPL, nên mọi cải tiến đều quay về cộng đồng hoặc được PR vào dự án. Không cần CLA; người đóng góp giữ bản quyền phần mình viết. | 2026-12-06 |
 | D-11 | Mọi thứ trong `rules/` dùng **CC0 1.0** (`rules/LICENSE`), để các công cụ khác cũng dùng lại được tri thức "app nào để rác ở đâu". Người gửi PR rule đồng ý hiến tặng phần đóng góp vào miền công cộng. Khi đóng gói bộ rule vào bản phát hành, kèm `rules/LICENSE` theo. | 2026-12-06 |
 | D-12 | Repo đặt ở **tài khoản GitHub cá nhân** của maintainer. URL đồng bộ rule, link báo cáo và trang ủng hộ đều trỏ về repo này. Sau khi phát hành v0.1 thì **không đổi tên tài khoản**: GitHub chỉ chuyển hướng URL cũ cho tới khi có người khác đăng ký lại tên đó. Nếu sau này chuyển repo sang tổ chức, phải phát hành bản app dùng URL mới trước rồi mới chuyển. | 2026-12-06 |
-| D-13 | Nhận ủng hộ qua **mã QR chuyển khoản vào tài khoản ngân hàng cá nhân** của maintainer. Người ủng hộ tự quét và tự chuyển; app không xử lý tiền. Mã QR chỉ nằm ở `DONATE.md` trong repo chính thức (FR-25). | 2026-12-06 |
+| D-13 | Nhận ủng hộ qua **mã QR chuyển khoản vào tài khoản ngân hàng cá nhân** của maintainer. Người ủng hộ tự quét và tự chuyển; app không xử lý tiền. Mã QR hiển thị trực tiếp trong ứng dụng (FR-25). | 2026-12-06 |
 
 ---
 
@@ -170,8 +170,8 @@ Ký hiệu *(GĐx)* là giai đoạn triển khai (mục 7).
   *(GĐ0–2)* (DESIGN §A5.3)
 - **FR-23** Báo cáo thư mục lạ: mở một GitHub Issue điền sẵn, đã ẩn danh. Người dùng xem trước và tự bấm gửi. *(GĐ1)* (DESIGN §B12)
 - **FR-24** Dọn định kỳ (tùy chọn, chỉ áp dụng cho mục Safe) qua Task Scheduler. *(GĐ4)*
-- **FR-25** Mục **Giới thiệu & Ủng hộ** trong Cài đặt: hiện phiên bản, thông báo giấy phép, và nút mở trang `DONATE.md` trên repo chính thức. *(GĐ1)*
-  - Không nhúng mã QR vào exe, để bản cũ không hiện mã QR đã lỗi thời.
+- **FR-25** Cài đặt hiển thị phiên bản và giấy phép. Nút **Ủng hộ tôi** ở cuối thanh bên mở hộp thoại cảm ơn kèm mã QR, ngân hàng, tên và số tài khoản.
+  - Đóng gói mã QR cùng ứng dụng. Kiểm tra thông tin người nhận trước khi phát hành.
   - Không có popup nhắc ủng hộ. Không khóa hay làm chậm tính năng nào (D-04).
 
 ### 4.6 Thông tin và tình trạng ổ đĩa

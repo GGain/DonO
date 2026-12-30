@@ -129,6 +129,7 @@
                             </StackPanel>
                             <TextBlock Text="Thư mục lưu chỉ mục và bộ nhớ đệm" Margin="0,10,0,4" />
                             <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Mặc định" Command="{Binding ResetCache}" Style="{StaticResource Small}" />
                                 <Button DockPanel.Dock="Right" Content="Chọn..." Command="{Binding PickCache}" Style="{StaticResource Small}" />
                                 <TextBox Text="{Binding Cache, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Thư mục lưu chỉ mục" />
                             </DockPanel>
@@ -153,8 +154,13 @@
             </Grid.RowDefinitions>
 
             <StackPanel Visibility="{Binding IsRunning, Converter={StaticResource Visible}}">
-                <TextBlock Text="{Binding Status}" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" />
-                <ProgressBar Style="{StaticResource Busy}" />
+                <DockPanel>
+                    <infra:DriveMascot Activity="{Binding Activity}" Width="56" Height="56" Margin="0,0,12,8" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Status}" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" />
+                        <ProgressBar Style="{StaticResource Busy}" />
+                    </StackPanel>
+                </DockPanel>
             </StackPanel>
 
             <!-- The limit sits on the ScrollViewer itself: on an Auto row it would only clip the end, with no scroll bar. -->

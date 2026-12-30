@@ -1,0 +1,35 @@
+<Window x:Class="DonO.App.SupportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Ủng hộ Dọn Ổ" Width="448" SizeToContent="Height" MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}"
+        ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource Surface}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,22">
+            <TextBlock Text="Mời mình một ly cà phê" FontSize="23" FontWeight="SemiBold" HorizontalAlignment="Center" />
+            <TextBlock Text="Nếu Dọn Ổ giúp bạn tiết kiệm thời gian, bạn có thể mời mình một ly cà phê để mình tiếp tục phát triển và hoàn thiện ứng dụng."
+                       Margin="0,8,0,14" TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource Muted}" />
+            <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="12" Background="White">
+                <StackPanel>
+                    <TextBlock Text="TPBank" Foreground="#582987" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" />
+                    <Image x:Name="BankCode" Width="248" Height="248" RenderOptions.BitmapScalingMode="HighQuality"
+                           AutomationProperties.Name="VietQR của NGUYEN DUC GIANG tại TPBank" />
+                    <TextBlock Text="NGUYEN DUC GIANG" FontWeight="SemiBold" FontSize="16" HorizontalAlignment="Center" />
+                    <TextBox Text="12358112358" IsReadOnly="True" BorderThickness="0" HorizontalAlignment="Center" FontSize="20"
+                             AutomationProperties.Name="Số tài khoản TPBank" />
+                </StackPanel>
+            </Border>
+            <TextBlock Text="Vui lòng kiểm tra tên người nhận trong ứng dụng ngân hàng trước khi chuyển." TextWrapping="Wrap"
+                       TextAlignment="Center" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,10,0,12" />
+            <TextBlock Text="Mặc định bạn được giữ ẩn danh" FontWeight="SemiBold" />
+            <TextBlock Text="Muốn công khai tên trong danh sách tri ân? Hãy nhập nội dung chuyển khoản theo mẫu sau." TextWrapping="Wrap" Margin="0,4,0,6" />
+            <TextBox Text="Ung ho DonO - Public - Ten hien thi" IsReadOnly="True" FontFamily="Consolas"
+                     AutomationProperties.Name="Mẫu nội dung chuyển khoản để công khai tên" />
+            <TextBlock Text="Thay Ten hien thi bằng tên thật, biệt danh hoặc tên GitHub của bạn. Mình chỉ đăng lời nhắn khi bạn đồng ý riêng."
+                       TextWrapping="Wrap" Margin="0,6,0,6" />
+            <TextBlock Text="Mình sẽ lọc trước khi đăng và loại bỏ tên hoặc lời nhắn vi phạm chuẩn mực cộng đồng, kể cả nội dung kích động thù hận, miệt thị hay xúc phạm người khác."
+                       TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,0,0,14" />
+            <TextBlock Text="Cảm ơn bạn đã đồng hành cùng Dọn Ổ!" TextAlignment="Center" FontWeight="SemiBold" />
+            <Button Content="Đóng" IsCancel="True" HorizontalAlignment="Center" Style="{StaticResource Secondary}" Margin="0,14,0,0" />
+        </StackPanel>
+    </ScrollViewer>
+</Window>

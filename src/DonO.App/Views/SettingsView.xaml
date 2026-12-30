@@ -27,7 +27,7 @@
                         <TextBlock Grid.Row="2" Text="Lịch sử ổ đĩa" Foreground="{StaticResource Muted}" Margin="0,3" />
                         <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding DiskHistory, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Margin="0,3" />
                         <TextBlock Grid.Row="3" Text="Chỉ mục dữ liệu trùng" Foreground="{StaticResource Muted}" Margin="0,3" />
-                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding DupesCache, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Margin="0,3" />
+                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Duplicates.EffectiveCache, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Margin="0,3" />
                     </Grid>
                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                         <Button Content="Mở thư mục báo cáo" Command="{Binding OpenReports}" Style="{StaticResource Secondary}" />
@@ -59,14 +59,14 @@
 
             <Border Style="{StaticResource Card}">
                 <StackPanel>
-                    <TextBlock Text="Giới thiệu &amp; Ủng hộ" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                    <TextBlock Text="Giới thiệu" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
                     <TextBlock>
                         <Run Text="Dọn Ổ, phiên bản " /><Run Text="{Binding Version, Mode=OneWay}" FontWeight="SemiBold" />
                     </TextBlock>
                     <TextBlock Text="{Binding Copyright}" Foreground="{StaticResource Muted}" Margin="0,2,0,8" />
                     <TextBlock Text="{Binding LicenseNotice}" TextWrapping="Wrap" />
                     <TextBlock TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{StaticResource Muted}"
-                               Text="Dọn Ổ miễn phí, không khoá tính năng nào. Cách ủng hộ nằm ở trang DONATE.md của repo chính thức; nút mở trang đó sẽ có khi Dọn Ổ được phát hành." />
+                               Text="Dọn Ổ miễn phí. Nếu muốn góp sức, bạn có thể chọn “Ủng hộ tôi” ở cuối thanh bên trái." />
                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                         <Button Content="Đọc giấy phép" Command="{Binding OpenLicense}" Style="{StaticResource Secondary}" />
                     </StackPanel>
